@@ -200,17 +200,17 @@ export default async function BlackNovemberProducts() {
     <section id="produkte" className="py-12">
       <div className="mb-9 overflow-hidden rounded-3xl border border-amber-300/30 bg-gradient-to-r from-amber-400/20 via-neutral-900 to-neutral-950 p-6 sm:p-9">
         <p className="text-xs font-black uppercase tracking-[0.22em] text-amber-300">
-          BLACK FRIDAY WEEKEND Â· IUMATEC SCHWEIZ
+          BLACK FRIDAY WEEKEND · IUMATEC SCHWEIZ
         </p>
         <div className="mt-4 flex flex-wrap items-end justify-between gap-5">
           <div className="max-w-2xl">
             <h2 className="text-3xl font-black leading-tight text-white sm:text-4xl">
-              {saleReady ? "Black Friday · Unsere Sonderpreise" : "Top-Technik fÃ¼r dein nÃ¤chstes Upgrade"}
+              {saleReady ? "Black Friday · Unsere Sonderpreise" : "Top-Technik für dein nächstes Upgrade"}
             </h2>
             <p className="mt-3 text-sm leading-6 text-neutral-300">
               {saleReady
-                ? "Neun ausgewÃ¤hlte Technik-Angebote. Angezeigte Aktionspreise werden im Warenkorb automatisch angewendet; kein Code erforderlich."
-                : "Gaming, Smartphones, Notebooks und ZubehÃ¶r. PersÃ¶nlich ausgewÃ¤hlte Highlights aus unserem Schweizer Sortiment."}
+                ? "Neun ausgewählte Technik-Angebote. Angezeigte Aktionspreise werden im Warenkorb automatisch angewendet; kein Code erforderlich."
+                : "Gaming, Smartphones, Notebooks und Zubehör. Persönlich ausgewählte Highlights aus unserem Schweizer Sortiment."}
             </p>
           </div>
           <Link href="/produkte" className="rounded-xl bg-amber-300 px-5 py-3 text-sm font-black text-neutral-950 transition hover:bg-amber-200">
@@ -218,22 +218,22 @@ export default async function BlackNovemberProducts() {
           </Link>
         </div>
         <div className="mt-6 flex flex-wrap gap-2">
-          {["Gaming", "Smartphones", "Notebooks", "Monitore", "ZubehÃ¶r"].map((item) => (
+          {["Gaming", "Smartphones", "Notebooks", "Monitore", "Zubehör"].map((item) => (
             <span key={item} className="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-neutral-200">{item}</span>
           ))}
         </div>
       </div>
       <div className="mb-8">
         <p className="text-xs font-black uppercase tracking-[0.2em] text-amber-300">
-          IUMATEC BLACK NOVEMBER Â· TOP AUSWAHL
+          IUMATEC BLACK NOVEMBER · TOP AUSWAHL
         </p>
         <h2 className="mt-3 text-3xl font-black">
-          {saleReady ? "Black Friday · Neun Technik-Angebote" : "Black Friday Â· Unsere Top-Auswahl"}
+          {saleReady ? "Black Friday · Neun Technik-Angebote" : "Black Friday · Unsere Top-Auswahl"}
         </h2>
         <p className="mt-3 max-w-3xl text-sm leading-6 text-neutral-400">
           {saleReady
-            ? "Die Aktionspreise werden beim HinzufÃ¼gen zum Warenkorb durch Shopify berechnet. Auf Produktdetailseiten kÃ¶nnen regulÃ¤re Preise erscheinen. Massgeblich ist der Preis im Checkout."
-            : "Smartphones, Notebooks, Gaming, Monitore und ZubehÃ¶r â€“ gezielt ausgewÃ¤hlt aus unserem Schweizer Sortiment. Aktuelle Verkaufspreise gelten beim Produkt."}
+            ? "Die Aktionspreise werden beim Hinzufügen zum Warenkorb durch Shopify berechnet. Auf Produktdetailseiten können reguläre Preise erscheinen. Massgeblich ist der Preis im Checkout."
+            : "Smartphones, Notebooks, Gaming, Monitore und Zubehör – gezielt ausgewählt aus unserem Schweizer Sortiment. Aktuelle Verkaufspreise gelten beim Produkt."}
         </p>
       </div>
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -252,8 +252,8 @@ export default async function BlackNovemberProducts() {
       </div>
       <p className="mt-7 text-xs leading-6 text-neutral-400">
         {saleReady
-          ? "Aktionspreise bis 30. November 2026, 23:59 Uhr. Kein Vergleich mit frÃ¼heren Preisen und keine pauschalen Rabatte. VerfÃ¼gbarkeit und Checkout-Preis massgeblich."
-          : "Kuratierte Black-Friday-Auswahl, keine pauschalen Rabatte. Preisreduktionen werden nur nach bestÃ¤tigter Kalkulation und PrÃ¼fung des Shopify-Checkout-Preises separat ausgewiesen."}
+          ? "Aktionspreise bis 30. November 2026, 23:59 Uhr. Kein Vergleich mit früheren Preisen und keine pauschalen Rabatte. Verfügbarkeit und Checkout-Preis massgeblich."
+          : "Kuratierte Black-Friday-Auswahl, keine pauschalen Rabatte. Preisreduktionen werden nur nach bestätigter Kalkulation und Prüfung des Shopify-Checkout-Preises separat ausgewiesen."}
       </p>
     </section>
   );
