@@ -205,7 +205,7 @@ export default async function BlackNovemberProducts() {
         <div className="mt-4 flex flex-wrap items-end justify-between gap-5">
           <div className="max-w-2xl">
             <h2 className="text-3xl font-black leading-tight text-white sm:text-4xl">
-              {saleReady ? "Black Friday Â· Unsere Sonderpreise" : "Top-Technik fÃ¼r dein nÃ¤chstes Upgrade"}
+              {saleReady ? "Black Friday · Unsere Sonderpreise" : "Top-Technik fÃ¼r dein nÃ¤chstes Upgrade"}
             </h2>
             <p className="mt-3 text-sm leading-6 text-neutral-300">
               {saleReady
@@ -228,7 +228,7 @@ export default async function BlackNovemberProducts() {
           IUMATEC BLACK NOVEMBER Â· TOP AUSWAHL
         </p>
         <h2 className="mt-3 text-3xl font-black">
-          {saleReady ? "Black Friday Â· Neun Technik-Angebote" : "Black Friday Â· Unsere Top-Auswahl"}
+          {saleReady ? "Black Friday · Neun Technik-Angebote" : "Black Friday Â· Unsere Top-Auswahl"}
         </h2>
         <p className="mt-3 max-w-3xl text-sm leading-6 text-neutral-400">
           {saleReady
