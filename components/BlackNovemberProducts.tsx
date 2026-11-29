@@ -238,7 +238,16 @@ export default async function BlackNovemberProducts() {
       </div>
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
         {products.map((product) => (
-          <ProductCard key={product.sku} product={product} />
+          <div key={product.sku} className="relative">
+  {saleReady && (
+    <div className="pointer-events-none absolute left-3 top-12 z-30">
+      <span className="inline-flex rounded-lg bg-gradient-to-r from-red-700 to-red-600 px-3 py-2 text-[11px] font-black uppercase tracking-wide text-white shadow-lg">
+        BLACK FRIDAY SPECIAL
+      </span>
+    </div>
+  )}
+  <ProductCard product={product} />
+</div>
         ))}
       </div>
       <p className="mt-7 text-xs leading-6 text-neutral-400">
