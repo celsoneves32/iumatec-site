@@ -916,6 +916,31 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {/* Weihnachten 2026 – seasonal banner (branch preview only) */}
+      <section className="bg-[#f7f7f6]">
+        <div className="mx-auto max-w-[1440px] px-4 py-6 xl:px-6">
+          <Link
+            href="/weihnachten"
+            className="group flex flex-col gap-5 overflow-hidden rounded-[24px] bg-[#12352b] px-6 py-7 text-white shadow-sm transition hover:bg-[#194637] sm:flex-row sm:items-center sm:justify-between sm:px-10"
+          >
+            <div>
+              <p className="text-xs font-black uppercase tracking-[0.18em] text-[#ecc783]">
+                Weihnachten 2026 · IUMATEC Schweiz
+              </p>
+              <h2 className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">
+                Technik schenken. Freude teilen.
+              </h2>
+              <p className="mt-2 text-sm text-white/75">
+                Geschenkideen für jedes Budget entdecken.
+              </p>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-2 self-start rounded-xl bg-[#d5ab61] px-5 py-3 text-sm font-black text-[#12352b] transition group-hover:bg-[#f1cd8d] sm:self-center">
+              Weihnachtswelt entdecken <ArrowRight size={17} />
+            </span>
+          </Link>
+        </div>
+      </section>
+
       {/* ================= TRUST STRIP ================= */}
 
       <FeatureStrip
