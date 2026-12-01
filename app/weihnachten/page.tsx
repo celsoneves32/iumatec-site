@@ -113,7 +113,7 @@ export default async function WeihnachtenPage() {
                 <h2 className="text-2xl font-black text-neutral-950 sm:text-3xl">{group.title}</h2>
                 <p className="mt-2 text-neutral-500">{group.subtitle}</p>
               </div>
-              <Link href={`/produkte?maxPrice=${group.maxPrice}`} className="inline-flex items-center gap-2 text-sm font-black text-red-700">
+              <Link href="/produkte" className="inline-flex items-center gap-2 text-sm font-black text-red-700">
                 Sortiment ansehen <ArrowRight size={16} />
               </Link>
             </div>
