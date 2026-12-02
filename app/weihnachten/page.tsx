@@ -6,7 +6,8 @@ import {
 } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
 import { approvedChristmasOffer, hasConfiguredChristmasOffers } from "@/lib/weihnachtenPromotionGuard";
-import { queryCatalogProducts, type Product } from "@/lib/supabaseCatalog";
+import type { Product } from "@/lib/supabaseCatalog";
+import { getChristmasProducts } from "@/lib/christmasCatalog";
 
 export const metadata: Metadata = {
   title: "Weihnachten 2026 – Geschenkideen & Technik",
@@ -65,13 +66,8 @@ function unique(products: Product[], count: number): Product[] {
 
 async function safeProducts(filters: { minPrice?: number; maxPrice?: number; category?: string }, limit = 48) {
   try {
-    const response = await queryCatalogProducts({
-      ...filters,
-      inStock: true,
-      sort: "featured",
-      limit,
-    });
-    return unique(response.products, 12);
+    const products = await getChristmasProducts(filters, limit);
+    return unique(products, 12);
   } catch (error) {
     console.error("IUMATEC Weihnachten – catalog query failed", error);
     return [] as Product[];
