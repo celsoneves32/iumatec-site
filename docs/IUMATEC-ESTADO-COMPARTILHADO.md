@@ -35,3 +35,10 @@ Atualizado: 2026-12-02 (Europe/Paris).
 3. Integrar alterações revistadas via PR na `iumatec-v2`; o Vercel publica a nova versão da mesma loja.
 4. Não promover previews nem fazer merges por uma indicação `READY` isolada.
 5. Atualizar este documento com commits/PRs e bloqueios materiais; o GitHub é o estado partilhado, não a memória de cada chat.
+
+## CI de seguranca adicionado no PR #6
+- Tests isolados: `tests/sync-master-shopify-safety.test.mjs`: quatro casos de fail-closed sem credenciais reais.
+- Workflow: `.github/workflows/sonic-shopify-safety.yml`; validacao sintatica e testes em pull requests para `iumatec-v2`.
+- Commit do workflow: `d00989616f637f446c70600ac3aed56fd3709e2b`.
+- A 2026-12-02, CI **ainda sem resultado de execucao confirmado**; nao fazer merge ate os testes passarem e haver revisao.
+- A comparacao da branch com a producao antes desta atualizacao tinha `ahead_by=6`, `behind_by=0`.
