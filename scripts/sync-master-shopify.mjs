@@ -839,12 +839,14 @@ async function syncProduct(p, location, publication) {
     };
   }
 
-  // Existing active products may remain active; new products stay DRAFT
-  // unless publication has been independently and explicitly authorized.
-  prepared.input.status =
-    identity.status === "SAFE_EXISTING" || ALLOW_PUBLICATION
-      ? "ACTIVE"
-      : "DRAFT";
+  // Fail closed: never overwrite the stock or state of an already active
+  // product without a separate, explicit publication/inventory approval.
+  if (identity.status === "SAFE_EXISTING" && !ALLOW_PUBLICATION) {
+    throw new Error("IUMATEC SAFETY: existing active product requires SYNC_ALLOW_PUBLICATION approval before any inventory or product changes");
+  }
+
+  // New items remain DRAFT with zero salable inventory until explicitly approved.
+  prepared.input.status = ALLOW_PUBLICATION ? "ACTIVE" : "DRAFT";
   if (!ALLOW_PUBLICATION) prepared.input.inventoryQuantities[0].quantity = 0;
 
   const data = await gql(PRODUCT_SET, {
