@@ -917,24 +917,24 @@ export default async function HomePage() {
       </section>
 
       {/* Weihnachten 2026 – seasonal banner (branch preview only) */}
-      <section className="bg-[#f7f7f6]">
+      <section className="bg-[#faf7f3]">
         <div className="mx-auto max-w-[1440px] px-4 py-6 xl:px-6">
-          <Link
-            href="/weihnachten"
-            className="group flex flex-col gap-5 overflow-hidden rounded-[24px] bg-[#12352b] px-6 py-7 text-white shadow-sm transition hover:bg-[#194637] sm:flex-row sm:items-center sm:justify-between sm:px-10"
-          >
-            <div>
-              <p className="text-xs font-black uppercase tracking-[0.18em] text-[#ecc783]">
-                Weihnachten 2026 · IUMATEC Schweiz
+          <Link href="/weihnachten"
+            className="group relative flex flex-col gap-5 overflow-hidden rounded-[24px] border border-[#d6b471]/50 bg-[#922132] px-6 py-8 text-white shadow-[0_12px_34px_rgba(122,18,42,.14)] transition hover:bg-[#a82639] sm:flex-row sm:items-center sm:justify-between sm:px-10">
+            <span aria-hidden="true" className="pointer-events-none absolute -right-4 -top-8 text-[115px] leading-none text-[#e8bd78]/20">✦</span>
+            <span aria-hidden="true" className="pointer-events-none absolute bottom-1 left-[55%] text-3xl text-[#e8bd78]/80 motion-safe:animate-pulse">✧</span>
+            <div className="relative z-10">
+              <p className="text-xs font-black uppercase tracking-[0.18em] text-[#f5d99e]">
+                ✦ Weihnachtszauber 2026 · IUMATEC Schweiz ✦
               </p>
               <h2 className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">
                 Technik schenken. Freude teilen.
               </h2>
-              <p className="mt-2 text-sm text-white/75">
-                Geschenkideen für jedes Budget entdecken.
+              <p className="mt-2 text-sm text-white/85">
+                Magische Geschenkideen für jeden Geldbeutel entdecken.
               </p>
             </div>
-            <span className="inline-flex shrink-0 items-center gap-2 self-start rounded-xl bg-[#d5ab61] px-5 py-3 text-sm font-black text-[#12352b] transition group-hover:bg-[#f1cd8d] sm:self-center">
+            <span className="relative z-10 inline-flex shrink-0 items-center gap-2 self-start rounded-xl bg-[#e8c180] px-5 py-3 text-sm font-black text-[#352319] transition group-hover:bg-[#ffe0a6] sm:self-center">
               Weihnachtswelt entdecken <ArrowRight size={17} />
             </span>
           </Link>
