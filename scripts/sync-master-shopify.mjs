@@ -71,6 +71,15 @@ const DRY_RUN =
 const ALLOW_WRITES = process.env.SYNC_ALLOW_WRITES === "I_UNDERSTAND_SHOPIFY_WRITES";
 const ALLOW_PUBLICATION = process.env.SYNC_ALLOW_PUBLICATION === "I_APPROVE_SHOPIFY_PUBLICATION";
 const TARGET_LOCATION_ID = String(process.env.SYNC_LOCATION_ID || "").trim();
+const APPROVED_SKUS = new Set(
+  String(process.env.SYNC_APPROVED_SKUS || "")
+    .split(",")
+    .map((sku) => sku.trim().toUpperCase())
+    .filter(Boolean),
+);
+if (!DRY_RUN && ALLOW_PUBLICATION && APPROVED_SKUS.size === 0) {
+  throw new Error("IUMATEC SAFETY: publication requires comma-separated SYNC_APPROVED_SKUS allowlist");
+}
 if (!DRY_RUN && !ALLOW_WRITES) {
   throw new Error("IUMATEC SAFETY: live Shopify writes require SYNC_ALLOW_WRITES=I_UNDERSTAND_SHOPIFY_WRITES");
 }
@@ -796,6 +805,10 @@ async function resolveShopifyIdentity(p, prepared) {
 async function syncProduct(p, location, publication) {
   const prepared = variablesFor(p, location.id);
 
+  if (!DRY_RUN && ALLOW_PUBLICATION && !APPROVED_SKUS.has(prepared.meta.sku.toUpperCase())) {
+    throw new Error("IUMATEC SAFETY: SKU not in SYNC_APPROVED_SKUS allowlist");
+  }
+
   const identity =
     await resolveShopifyIdentity(
       p,
@@ -1086,6 +1099,7 @@ async function main() {
   console.log("Dry run:", DRY_RUN);
   console.log("Allow writes:", ALLOW_WRITES);
   console.log("Allow publication:", ALLOW_PUBLICATION);
+  console.log("Approved SKU count:", APPROVED_SKUS.size);
   console.log("Selling price: ECPR");
   console.log("=========================================");
 
