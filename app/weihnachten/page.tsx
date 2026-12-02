@@ -5,6 +5,7 @@ import {
   Gamepad2, Laptop, House, Smartphone, Heart, Snowflake,
 } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
+import { approvedChristmasOffer, hasConfiguredChristmasOffers } from "@/lib/weihnachtenPromotionGuard";
 import { queryCatalogProducts, type Product } from "@/lib/supabaseCatalog";
 
 export const metadata: Metadata = {
@@ -119,6 +120,20 @@ export default async function WeihnachtenPage() {
     Promise.all(budgets.map(b => safeProducts({ minPrice: b.min, maxPrice: b.max }))),
     Promise.all(categories.map(c => safeProducts({ category: c.value }, 36))),
   ]);
+  const possibleOffers = hasConfiguredChristmasOffers()
+    ? [...budgetProducts.flat(), ...categoryProducts.flat()]
+    : [];
+  const seenOffers = new Set<string>();
+  const verifiedOffers = possibleOffers.flatMap((product) => {
+    const offer = approvedChristmasOffer({
+      sku: product.sku,
+      merchandiseId: product.merchandiseId || product.shopifyVariantId,
+      price: product.price,
+    });
+    if (!offer || !isReady(product) || seenOffers.has(product.sku)) return [];
+    seenOffers.add(product.sku);
+    return [{ product, offer }];
+  }).slice(0, 12);
   return (
     <main className="min-h-screen bg-[#faf7f3]">
       <section className="relative overflow-hidden bg-[#182d26] text-white">
@@ -196,6 +211,27 @@ export default async function WeihnachtenPage() {
           </section>
         ))}
       </section>
+
+      {verifiedOffers.length > 0 && (
+        <section className="bg-[#fff0e8] py-14">
+          <div className="mx-auto max-w-7xl px-5">
+            <SectionTitle eyebrow="Geprüfte Weihnachtsangebote"
+              title="Weihnachtspreise mit geprüften Rabatten"
+              description="Nur Angebote mit bestätigter Preishistorie, geprüfter Marge und verifiziertem Checkout." />
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {verifiedOffers.map(({ product, offer }) => (
+                <div key={product.sku} className="flex flex-col gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#a91f32] px-4 py-2 text-sm font-bold text-white">
+                    <span>Weihnachtsangebot −{offer.percent}%</span>
+                    <span className="text-xs text-white/85">Statt CHF {offer.previousPrice.toFixed(2)}</span>
+                  </div>
+                  <ProductCard product={asCard(product)} />
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       <section id="technikfans" className="bg-white py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-5">
