@@ -23,10 +23,10 @@ const budgets = [
 ] as const;
 
 const categories = [
-  { title: "Für Gamer", subtitle: "Gaming-Technik und Zubehör", value: "Gaming", icon: Gamepad2 },
-  { title: "Für Home Office", subtitle: "Clever arbeiten und schenken", value: "Office & Business", icon: Laptop },
-  { title: "Für Smart Home Fans", subtitle: "Smarte Ideen fürs Zuhause", value: "Smart Home", icon: House },
-  { title: "Für Mobile Fans", subtitle: "Technik für unterwegs", value: "Mobile", icon: Smartphone },
+  { title: "Für Gamer", subtitle: "Gaming-Technik und Zubehör", value: "PC-Komponenten", subcategory: "Grafikkarten", icon: Gamepad2 },
+  { title: "Für Home Office", subtitle: "Clever arbeiten und schenken", value: "Office & Business", subcategory: undefined, icon: Laptop },
+  { title: "Für Smart Home Fans", subtitle: "Smarte Ideen fürs Zuhause", value: "Smart Home", subcategory: undefined, icon: House },
+  { title: "Für Mobile Fans", subtitle: "Technik für unterwegs", value: "Mobile", subcategory: undefined, icon: Smartphone },
 ] as const;
 
 function asCard(product: Product) {
@@ -64,7 +64,7 @@ function unique(products: Product[], count: number): Product[] {
   }).slice(0, count);
 }
 
-async function safeProducts(filters: { minPrice?: number; maxPrice?: number; category?: string }, limit = 48) {
+async function safeProducts(filters: { minPrice?: number; maxPrice?: number; category?: string; subcategory?: string }, limit = 48) {
   try {
     const products = await getChristmasProducts(filters, limit);
     return unique(products, 12);
@@ -114,7 +114,7 @@ function Products({ products }: { products: Product[] }) {
 export default async function WeihnachtenPage() {
   const [budgetProducts, categoryProducts] = await Promise.all([
     Promise.all(budgets.map(b => safeProducts({ minPrice: b.min, maxPrice: b.max }))),
-    Promise.all(categories.map(c => safeProducts({ category: c.value }, 36))),
+    Promise.all(categories.map(c => safeProducts({ category: c.value, subcategory: c.subcategory }, 36))),
   ]);
   const possibleOffers = hasConfiguredChristmasOffers()
     ? [...budgetProducts.flat(), ...categoryProducts.flat()]
@@ -236,7 +236,7 @@ export default async function WeihnachtenPage() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {categories.map(c => {
               const Icon = c.icon;
-              return <Link key={c.value} href={"/produkte?category="+encodeURIComponent(c.value)}
+              return <Link key={c.value} href={"/produkte?category="+encodeURIComponent(c.value)+(c.subcategory ? "&subcategory="+encodeURIComponent(c.subcategory) : "")}
                 className="rounded-2xl border border-neutral-200 bg-[#faf7f3] p-5 transition hover:border-[#a91f32] hover:shadow-md">
                 <Icon size={28} className="text-[#a91f32]" />
                 <h3 className="mt-4 font-black text-neutral-900">{c.title}</h3>
