@@ -24,3 +24,23 @@ Fonte: `config/weihnachtenDealCandidates2026.json`. Os preços e o stock são um
 ## Processo de integração
 
 Este trabalho está isolado numa branch de preparação do **mesmo** repositório `celsoneves32/iumatec-site`. Integrar na `iumatec-v2` somente quando o trabalho paralelo da integração ALSO/Alltron estiver compatível. Não criar nova loja nem novo projeto Vercel.
+
+## Simulador de preços seguro (adicionado)
+
+O script \`scripts/audit-weihnachten-candidates.mjs\` prepara um relatório local **sem mudar nada no Shopify**. Requer dois ficheiros privados (não enviar credenciais ao chat nem guardar dados de fornecedor no repositório público):
+
+- \`--costs=...\`: array JSON com \`sku\`, \`merchandiseId\`, \`purchaseCostNetCHF\`, \`supplierVerifiedAt\` e \`sourceReference\`. A ligação entre SKU e variante deve ser única e inequívoca.
+- \`--assumptions=...\`: JSON com \`verifiedAt\`, \`vatRate\`, \`paymentRate\`, \`paymentFixedCHF\`, \`supplierShippingGrossCHF\`, \`customerShippingGrossCHF\`, \`freeShippingFromCHF\`, \`supplierShippingIncludesVat\`, \`vatRegistered\`, \`minimumMarginRate\` (pelo menos 0.10) e \`minimumProfitCHF\` (pelo menos 2).
+
+Execução num ambiente autorizado com os ficheiros reais:
+
+\`\`\`bash
+node scripts/audit-weihnachten-candidates.mjs \
+  --costs=private/costs-verified.json \
+  --assumptions=private/checkout-economics-verified.json \
+  --output=integrations/alltron/out/weihnachten-candidates-audit.json
+\`\`\`
+
+Saída: \`REVIEW_SIMULATION_ONLY\` quando existe folga teórica para descontar; senão, um estado \`BLOCKED_...\`. **Nenhuma simulação é uma oferta aprovada.** A passagem ao Shopify exige verificação adicional do preço atual, stock, preço anterior e checkout. Nunca preencher \`weihnachtenApprovedDeals.json\` automaticamente a partir deste relatório.
+
+A ligação live ao feed Alltron/ALSO continua a ser tratada no outro fluxo do projeto. Ainda não há prova de custos recentes para os 27 candidatos nesta branch.
