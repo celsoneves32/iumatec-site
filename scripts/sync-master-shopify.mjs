@@ -63,11 +63,29 @@ const CONCURRENCY = Math.max(
 
 const MAX_PRODUCTS = Math.max(
   0,
-  Number(process.env.SYNC_MAX_PRODUCTS || 0),
+  Number(process.env.SYNC_MAX_PRODUCTS || 10),
 );
 
 const DRY_RUN =
-  String(process.env.SYNC_DRY_RUN || "false").toLowerCase() === "true";
+  String(process.env.SYNC_DRY_RUN || "true").toLowerCase() !== "false";
+const ALLOW_WRITES = process.env.SYNC_ALLOW_WRITES === "I_UNDERSTAND_SHOPIFY_WRITES";
+const ALLOW_PUBLICATION = process.env.SYNC_ALLOW_PUBLICATION === "I_APPROVE_SHOPIFY_PUBLICATION";
+const TARGET_LOCATION_ID = String(process.env.SYNC_LOCATION_ID || "").trim();
+const APPROVED_SKUS = new Set(
+  String(process.env.SYNC_APPROVED_SKUS || "")
+    .split(",")
+    .map((sku) => sku.trim().toUpperCase())
+    .filter(Boolean),
+);
+if (!DRY_RUN && ALLOW_PUBLICATION && APPROVED_SKUS.size === 0) {
+  throw new Error("IUMATEC SAFETY: publication requires comma-separated SYNC_APPROVED_SKUS allowlist");
+}
+if (!DRY_RUN && !ALLOW_WRITES) {
+  throw new Error("IUMATEC SAFETY: live Shopify writes require SYNC_ALLOW_WRITES=I_UNDERSTAND_SHOPIFY_WRITES");
+}
+if (!DRY_RUN && !TARGET_LOCATION_ID.startsWith("gid://shopify/Location/")) {
+  throw new Error("IUMATEC SAFETY: explicit SYNC_LOCATION_ID required; never auto-select a fulfillment location");
+}
 
 if (!DOMAIN) throw new Error("Missing SHOPIFY_STORE_DOMAIN");
 if (!TOKEN) throw new Error("Missing SHOPIFY_ADMIN_ACCESS_TOKEN");
@@ -226,11 +244,8 @@ async function getLocation() {
   `);
 
   const list = data?.locations?.nodes || [];
-  const location =
-    list.find((x) => x.isActive && x.fulfillsOnlineOrders) ||
-    list.find((x) => x.isActive);
-
-  if (!location) throw new Error("No active Shopify location found");
+  const location = list.find((x) => x.id === TARGET_LOCATION_ID && x.isActive);
+  if (!location) throw new Error("IUMATEC SAFETY: configured Shopify location not active or not returned");
   return location;
 }
 
@@ -537,7 +552,7 @@ function variablesFor(p, locationId) {
     descriptionHtml: descriptionOf(p),
     vendor: text(p.brand) || "IUMATEC",
     productType: categoryOf(p),
-    status: "ACTIVE",
+    status: "DRAFT",
     tags: [...tagsOf(p), ...(assessShipping(p).freight ? [freightTag] : [])],
     productOptions: [{
       name: "Title",
@@ -790,6 +805,10 @@ async function resolveShopifyIdentity(p, prepared) {
 async function syncProduct(p, location, publication) {
   const prepared = variablesFor(p, location.id);
 
+  if (!DRY_RUN && ALLOW_PUBLICATION && !APPROVED_SKUS.has(prepared.meta.sku.toUpperCase())) {
+    throw new Error("IUMATEC SAFETY: SKU not in SYNC_APPROVED_SKUS allowlist");
+  }
+
   const identity =
     await resolveShopifyIdentity(
       p,
@@ -832,6 +851,16 @@ async function syncProduct(p, location, publication) {
         identity.variantId || null,
     };
   }
+
+  // Fail closed: never overwrite the stock or state of an already active
+  // product without a separate, explicit publication/inventory approval.
+  if (identity.status === "SAFE_EXISTING" && !ALLOW_PUBLICATION) {
+    throw new Error("IUMATEC SAFETY: existing active product requires SYNC_ALLOW_PUBLICATION approval before any inventory or product changes");
+  }
+
+  // New items remain DRAFT with zero salable inventory until explicitly approved.
+  prepared.input.status = ALLOW_PUBLICATION ? "ACTIVE" : "DRAFT";
+  if (!ALLOW_PUBLICATION) prepared.input.inventoryQuantities[0].quantity = 0;
 
   const data = await gql(PRODUCT_SET, {
     input: prepared.input,
@@ -880,10 +909,12 @@ async function syncProduct(p, location, publication) {
   }
 
   let published = false;
-  try {
-    published = await publishProduct(product.id, publication?.id);
-  } catch (error) {
-    console.warn(`Publication warning: ${error.message}`);
+  if (ALLOW_PUBLICATION && publication?.id) {
+    try {
+      published = await publishProduct(product.id, publication.id);
+    } catch (error) {
+      console.warn(`Publication warning: ${error.message}`);
+    }
   }
 
   return {
@@ -1066,6 +1097,9 @@ async function main() {
   console.log("Pending this run:", pending.length);
   console.log("Concurrency:", CONCURRENCY);
   console.log("Dry run:", DRY_RUN);
+  console.log("Allow writes:", ALLOW_WRITES);
+  console.log("Allow publication:", ALLOW_PUBLICATION);
+  console.log("Approved SKU count:", APPROVED_SKUS.size);
   console.log("Selling price: ECPR");
   console.log("=========================================");
 
