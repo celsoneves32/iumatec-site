@@ -28,6 +28,7 @@ const LOCAL_PRICE_SOURCE = argValue("--price-source");
 const LOCAL_ARTICLE_SOURCE = argValue("--article-source");
 const LOCAL_SUPABASE_SOURCE = argValue("--supabase-source");
 const ALLOW_SMALL_FIXTURE = ARGS.includes("--allow-small-fixture");
+const CHRISTMAS_COST_EXPORT = ARGS.includes("--christmas-cost-export");
 const OUTPUT_DIR = path.resolve(
   ROOT,
   argValue("--output-dir") ||
@@ -35,6 +36,8 @@ const OUTPUT_DIR = path.resolve(
 );
 const REPORT_JSON = path.join(OUTPUT_DIR, "latest.json");
 const REPORT_CSV = path.join(OUTPUT_DIR, "products-to-review.csv");
+const CHRISTMAS_COST_FILE = path.join(OUTPUT_DIR, "weihnachten-candidate-costs.json");
+const CHRISTMAS_BLOCKED_FILE = path.join(OUTPUT_DIR, "weihnachten-candidate-blocked.json");
 
 const VAT_RATE = finite(process.env.AUDIT_VAT_RATE, 0.081);
 const PAYMENT_RATE = finite(process.env.AUDIT_PAYMENT_RATE, 0.0315);
@@ -431,7 +434,8 @@ async function fetchSupabaseProducts() {
     const to = from + PAGE_SIZE - 1;
     const endpoint =
       `${supabaseUrl}/rest/v1/products` +
-      "?select=catalog_key,sku,ean,internal_number,price,stock_qty,in_stock" +
+      ("?select=catalog_key,sku,ean,internal_number,price,stock_qty,in_stock" +
+        (CHRISTMAS_COST_EXPORT ? ",merchandise_id,shopify_variant_id" : "")) +
       "&order=catalog_key.asc";
     const response = await fetchWithRetry("Supabase read", endpoint, {
       headers: supabaseHeaders({
@@ -690,6 +694,8 @@ function auditProduct(product, match) {
     catalogKey: text(product.catalog_key),
     litm: match.row.litm,
     sku: text(product.sku),
+    merchandiseId: text(product.merchandise_id || product.shopify_variant_id),
+    shopifyVariantId: text(product.shopify_variant_id),
     ean: text(product.ean),
     matchMethod: match.method,
     stockQty: number(product.stock_qty),
@@ -962,6 +968,79 @@ async function main() {
       },
       durationSeconds: Math.round((Date.now() - startedAt) / 1_000),
     };
+
+    // Optional read-only bridge to Christmas offer simulation.
+    // Supplier costs remain in gitignored integrations/alltron/out, never in the app.
+    if (CHRISTMAS_COST_EXPORT) {
+      const candidateFile = path.join(ROOT, "config", "weihnachtenDealCandidates2026.json");
+      const candidates = JSON.parse(fs.readFileSync(candidateFile, "utf8")).products;
+      if (!Array.isArray(candidates) || candidates.length < 1) {
+        throw new Error("Missing Christmas candidate list");
+      }
+      const rowsByVariantSku = new Map();
+      for (const row of audited) {
+        const key = row.sku + "|" + row.merchandiseId;
+        if (!row.sku || !row.merchandiseId) continue;
+        const arr = rowsByVariantSku.get(key) || [];
+        arr.push(row);
+        rowsByVariantSku.set(key, arr);
+      }
+      const costs = [];
+      const blocked = [];
+      const exportAt = new Date();
+      const lastModified = LOCAL_PRICE_SOURCE
+        ? fs.statSync(path.resolve(ROOT, LOCAL_PRICE_SOURCE)).mtime
+        : null;
+      const priceFeedFresh = !lastModified ||
+        (exportAt.getTime() >= lastModified.getTime() &&
+         exportAt.getTime() - lastModified.getTime() <= 24 * 3600 * 1000);
+      for (const candidate of candidates) {
+        const key = text(candidate.sku) + "|" + text(candidate.merchandiseId);
+        const matches = rowsByVariantSku.get(key) || [];
+        const base = { sku: candidate.sku, merchandiseId: candidate.merchandiseId };
+        if (matches.length !== 1) {
+          blocked.push({ ...base, reason: matches.length ? "AMBIGUOUS_VARIANT_SKU" : "NO_EXACT_VARIANT_SKU_MATCH" });
+          continue;
+        }
+        const item = matches[0];
+        if (!priceFeedFresh) {
+          blocked.push({ ...base, reason: "SUPPLIER_PRICE_FILE_OLDER_THAN_24H" });
+          continue;
+        }
+        if (item.matchMethod !== "catalog-key" || item.costSource !== "EXPR" ||
+            !(item.purchaseNet > 0) || item.mismatchRatio > 0.03) {
+          blocked.push({ ...base, reason: "COST_SOURCE_OR_IDENTITY_REQUIRES_VERIFICATION",
+            matchMethod: item.matchMethod, costSource: item.costSource });
+          continue;
+        }
+        if (Math.abs(Number(item.currentPrice) - Number(candidate.observedPriceCHF)) > 0.01) {
+          blocked.push({ ...base, reason: "SHOPIFY_SUPABASE_PRICE_DISAGREEMENT",
+            supabasePriceCHF: item.currentPrice, shopifySamplePriceCHF: candidate.observedPriceCHF });
+          continue;
+        }
+        costs.push({
+          ...base,
+          purchaseCostNetCHF: item.purchaseNet,
+          supplierVatRate: item.vatRate,
+          supplierVerifiedAt: exportAt.toISOString(),
+          sourceReference: "Alltron/" + alltronPriceFile + "#LITM=" + item.litm,
+          sourceMethod: "EXPR",
+          priceFeedLocalModifiedAt: lastModified?.toISOString() || null,
+        });
+      }
+      // Never publish confidential supplier cost data or flag a discount approved.
+      writeJson(CHRISTMAS_COST_FILE, costs);
+      writeJson(CHRISTMAS_BLOCKED_FILE, {
+        mode: "READ_ONLY_NO_PUBLISH",
+        generatedAt: exportAt.toISOString(),
+        exportedCosts: costs.length,
+        blocked,
+        reminder: "Verify EXPR semantics, current Shopify price, VAT, fees, shipping, price history and checkout before any offer."
+      });
+      console.log("Christmas cost export (PRIVATE): " + costs.length + "/" + candidates.length);
+      console.log("Christmas blocked: " + blocked.length);
+      console.log("Christmas cost file: " + CHRISTMAS_COST_FILE);
+    }
 
     fs.mkdirSync(OUTPUT_DIR, { recursive: true });
     writeJson(REPORT_JSON, report);
