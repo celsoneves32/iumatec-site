@@ -78,11 +78,11 @@ function economics(priceCHF, purchaseNetCHF, a, supplierVatRate) {
   const revenue = a.vatRegistered ? collected / (1 + a.vatRate) : collected;
   const purchaseCost = a.vatRegistered ? purchaseNetCHF : purchaseNetCHF * (1 + rate);
   const profit = revenue - purchaseCost - deliveryCost - paymentFee;
-  return { profitCHF: money(profit), marginRate: revenue > 0 ? profit / revenue : -Infinity };
+  return { profitCHF: money(profit), rawProfitCHF: profit, marginRate: revenue > 0 ? profit / revenue : -Infinity };
 }
 function safe(priceCHF, purchaseNetCHF, a, supplierVatRate) {
   const x = economics(priceCHF, purchaseNetCHF, a, supplierVatRate);
-  return x.profitCHF + 1e-8 >= a.minimumProfitCHF &&
+  return x.rawProfitCHF + 1e-8 >= a.minimumProfitCHF &&
     x.marginRate + 1e-8 >= a.minimumMarginRate;
 }
 function bestDiscount(current, cost, a, supplierVatRate) {
