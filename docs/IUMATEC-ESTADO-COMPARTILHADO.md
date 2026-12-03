@@ -1,13 +1,13 @@
 # IUMATEC — Estado partilhado dos dois chats
-Atualizado: 2026-12-02 (Europe/Paris).
+Atualizado: 2026-12-03 (Europe/Paris).
 
 ## Fonte de verdade
 - GitHub: https://github.com/celsoneves32/iumatec-site
 - Vercel: projeto `iumatec-site`, equipa `iumatec`
 - Produção: branch `iumatec-v2`.
-- Última produção-base observada: `f9760613831ee3f67bf49c9141b7e45158289999` — inclui a correção de timeout de Natal.
-- Branch SONIC sincronizada: `sonic-safety-on-latest-production-20261202` (criada a partir do commit `f976061`).
-- Branch SONIC antiga: `sonic-safety-gate-20261202`, PR #6; substituída após outro chat atualizar a produção.
+- Última produção-base observada: `63224e746141b5080828a083a11c6ab678ae99dc` — inclui a correção de timeout de Natal.
+- Branch SONIC sincronizada: `sonic-safety-current-production-20261203` (criada a partir do commit `63224e7`).
+- Branches SONIC anteriores: `sonic-safety-gate-20261202` (PR #6, encerrado) e `sonic-safety-on-latest-production-20261202` (PR #8, a substituir).
 
 ## Integrações
 - Shopify: `shop.iumatec.ch`, moeda CHF. Site público `iumatec.ch` distribuído pela Vercel.
