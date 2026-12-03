@@ -46,7 +46,7 @@ const array = (p, label) => {
 function identity(p) {
   return {
     id: variant(p.merchandiseId || p.shopifyVariantId || p.shopify_variant_id ||
-      p.merchandise_id || p.variantId || p.id),
+      p.merchandise_id || p.variantId || (/^gid:\/\/shopify\/ProductVariant\/\d+$/.test(txt(p.id)) ? p.id : "")),
     sku: norm(p.sku || p.variantSku || p.SKU || p.partNumber),
     ean: digits(p.ean || p.barcode || p.EAN),
   };
