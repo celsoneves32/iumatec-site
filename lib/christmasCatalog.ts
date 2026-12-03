@@ -6,6 +6,7 @@ type ChristmasCatalogFilters = {
   minPrice?: number;
   maxPrice?: number;
   category?: string;
+  subcategory?: string;
 };
 
 const COLUMNS = [
@@ -75,6 +76,9 @@ export async function getChristmasProducts(
   }
   if (filters.category) {
     query = query.eq("category", filters.category);
+  }
+  if (filters.subcategory) {
+    query = query.eq("subcategory", filters.subcategory);
   }
 
   const { data, error } = await query;
