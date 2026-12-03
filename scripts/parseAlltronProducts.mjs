@@ -3,61 +3,60 @@ import path from "path";
 import iconv from "iconv-lite";
 import { XMLParser } from "fast-xml-parser";
 
-const xmlFile = path.join(
-  process.cwd(),
-  "integrations",
-  "alltron",
-  "downloads",
+// An explicit, caller-controlled feed directory lets SONIC consume the fresh,
+// validated Alltron snapshot without copying it over legacy downloads.
+const FEED_DIR = process.env.IUMATEC_ALLTRON_FEED_DIR
+  ? path.resolve(process.env.IUMATEC_ALLTRON_FEED_DIR)
+  : path.join(process.cwd(), "integrations", "alltron", "downloads");
+
+const OUTPUT_DIR = process.env.IUMATEC_ALLTRON_PARSE_OUTPUT_DIR
+  ? path.resolve(process.env.IUMATEC_ALLTRON_PARSE_OUTPUT_DIR)
+  : path.join(process.cwd(), "integrations", "alltron", "out");
+
+const REQUIRED_FEEDS = [
   "ArtikeldatenV2.xml",
-);
-
-const priceXmlFile = path.join(
-  process.cwd(),
-  "integrations",
-  "alltron",
-  "downloads",
   "PreisdatenV2.xml",
-);
-
-const imageCsvFile = path.join(
-  process.cwd(),
-  "integrations",
-  "alltron",
-  "downloads",
   "alltron-bilder-urls.csv",
-);
-
-const energyXmlFile = path.join(
-  process.cwd(),
-  "integrations",
-  "alltron",
-  "downloads",
   "alltron-energielabels.xml",
-);
+];
 
-const outputFile = path.join(
-  process.cwd(),
-  "integrations",
-  "alltron",
-  "out",
-  "iumatec-tech-catalog.json",
-);
+if (process.env.IUMATEC_ALLTRON_FEED_DIR) {
+  const maxAgeMs = 36 * 60 * 60 * 1000;
+  for (const name of REQUIRED_FEEDS) {
+    const file = path.join(FEED_DIR, name);
+    if (!fs.existsSync(file)) {
+      throw new Error(`IUMATEC SAFETY: missing selected Alltron feed: ${name}`);
+    }
+    const st = fs.statSync(file);
+    const ageMs = Date.now() - st.mtimeMs;
+    if (!st.isFile() || st.size < 100_000 || ageMs > maxAgeMs || ageMs < -300_000) {
+      throw new Error(`IUMATEC SAFETY: selected Alltron feed invalid/stale: ${name}`);
+    }
+  }
+  if (!process.env.IUMATEC_ALLTRON_PARSE_OUTPUT_DIR) {
+    throw new Error("IUMATEC SAFETY: explicit fresh source requires isolated IUMATEC_ALLTRON_PARSE_OUTPUT_DIR");
+  }
+  const productionOut = path.resolve(process.cwd(), "integrations", "alltron", "out");
+  if (OUTPUT_DIR === productionOut || OUTPUT_DIR.startsWith(productionOut + path.sep) === false) {
+    throw new Error("IUMATEC SAFETY: staging output must be a dedicated subdirectory under integrations/alltron/out");
+  }
+  const protectedPaths = [
+    path.join(productionOut, "sonic-daily-safe"),
+    path.join(productionOut, "shopify-master-sync"),
+  ];
+  if (protectedPaths.some(p => OUTPUT_DIR === p || OUTPUT_DIR.startsWith(p + path.sep))) {
+    throw new Error("IUMATEC SAFETY: refusing to overwrite protected output");
+  }
+}
 
-const imageAuditFile = path.join(
-  process.cwd(),
-  "integrations",
-  "alltron",
-  "out",
-  "iumatec-image-association-audit.json",
-);
+const xmlFile = path.join(FEED_DIR, "ArtikeldatenV2.xml");
+const priceXmlFile = path.join(FEED_DIR, "PreisdatenV2.xml");
+const imageCsvFile = path.join(FEED_DIR, "alltron-bilder-urls.csv");
+const energyXmlFile = path.join(FEED_DIR, "alltron-energielabels.xml");
 
-const energyAuditFile = path.join(
-  process.cwd(),
-  "integrations",
-  "alltron",
-  "out",
-  "iumatec-energy-association-audit.json",
-);
+const outputFile = path.join(OUTPUT_DIR, "iumatec-tech-catalog.json");
+const imageAuditFile = path.join(OUTPUT_DIR, "iumatec-image-association-audit.json");
+const energyAuditFile = path.join(OUTPUT_DIR, "iumatec-energy-association-audit.json");
 
 const parser = new XMLParser({
   ignoreAttributes: false,
