@@ -1,0 +1,252 @@
+{
+  "campaign": "weihnachten-2026",
+  "purpose": "cost_and_margin_review_only",
+  "source": "Shopify Admin live product search 2026-12-03",
+  "pricingAuthority": "Shopify checkout and supplier live feed must be revalidated",
+  "discountsApproved": 0,
+  "products": [
+    {
+      "title": "WL Tastatur Maus Set wireless CH-Layout",
+      "sku": "TA WL TASTATUR SET F03348",
+      "observedPriceCHF": 19.9,
+      "observedInventory": 608,
+      "handle": "wl-tastatur-maus-set-wireless-ch-layout-usb-dongle-2012244",
+      "merchandiseId": "gid://shopify/ProductVariant/60122706968960",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "Logitech Desktop MK120",
+      "sku": "TA LO DESKTOP MK120",
+      "observedPriceCHF": 31,
+      "observedInventory": 503,
+      "handle": "logitech-desktop-mk120-usb-inkl-optical-maus-136955",
+      "merchandiseId": "gid://shopify/ProductVariant/58467864019328",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "Dell KM5221 Wireless-Tastatur und Maus",
+      "sku": "PC DE ZU TA KM5221WBKB-SWI",
+      "observedPriceCHF": 40.9,
+      "observedInventory": 430,
+      "handle": "dell-km5221-wireless-tastatur-und-maus",
+      "merchandiseId": "gid://shopify/ProductVariant/57668514283904",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "Logitech wireless Desktop MK270",
+      "sku": "TA LO MK270",
+      "observedPriceCHF": 54.9,
+      "observedInventory": 391,
+      "handle": "logitech-wireless-desktop-mk270-usb-2-4ghz-inkl-cordl-optical-maus-245374",
+      "merchandiseId": "gid://shopify/ProductVariant/58467018113408",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "Logitech M171 wireless Maus",
+      "sku": "MA LO M171 BLACK",
+      "observedPriceCHF": 29,
+      "observedInventory": 228,
+      "handle": "logitech-m171-wireless-maus-black-usb-2-4ghz-426595",
+      "merchandiseId": "gid://shopify/ProductVariant/58467160129920",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "Lenovo Essential Wired Combo AI Keyboard + Maus",
+      "sku": "PC LE ZU TASTATUR + MAUS AI W",
+      "observedPriceCHF": 45,
+      "observedInventory": 206,
+      "handle": "lenovo-essential-wired-combo-ai-keyboard-maus-1879661",
+      "merchandiseId": "gid://shopify/ProductVariant/58467037610368",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "HP Tastatur + Maus 230 WL",
+      "sku": "PC HP ZU TASTATUR 18H24AA",
+      "observedPriceCHF": 29.7,
+      "observedInventory": 198,
+      "handle": "hp-tastatur-maus-230-wl-black-wireless-set-1144945",
+      "merchandiseId": "gid://shopify/ProductVariant/58467055894912",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "Logitech H650e USB Headset stereo",
+      "sku": "SMA HS LO H650E STEREO",
+      "observedPriceCHF": 72,
+      "observedInventory": 170,
+      "handle": "logitech-h650e-usb-headset-stereo-f-business-mikrofon-242281",
+      "merchandiseId": "gid://shopify/ProductVariant/58468554899840",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "Logitech Mobile Maus Mobi Fold",
+      "sku": "MA LO MOBI FOLD GRAPHITE",
+      "observedPriceCHF": 79,
+      "observedInventory": 146,
+      "handle": "logitech-mobile-maus-mobi-fold-graphite-bluetooth-easy-switch-2146195",
+      "merchandiseId": "gid://shopify/ProductVariant/60122900595072",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "Logitech H570e USB Headset stereo",
+      "sku": "SMA HS LO H570E STEREO",
+      "observedPriceCHF": 52,
+      "observedInventory": 120,
+      "handle": "logitech-h570e-usb-headset-stereo-f-business-mikrofon-425854",
+      "merchandiseId": "gid://shopify/ProductVariant/58467809264000",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "onit Powerbank pro 10000mAh PD",
+      "sku": "AK ONIT POWERBANK 10000 PD BLO",
+      "observedPriceCHF": 55.85,
+      "observedInventory": 1099,
+      "handle": "onit-powerbank-pro-10000mah-pd-block-mini-10000-mah-30w-pd-schwarz-1759431",
+      "merchandiseId": "gid://shopify/ProductVariant/58466949726592",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "onit Powerbank pro 27600mAh PD",
+      "sku": "AK ONIT POWERBANK 27600 PD BLO",
+      "observedPriceCHF": 79.9,
+      "observedInventory": 823,
+      "handle": "onit-powerbank-pro-27600mah-pd-block-27600-mah-140w-dunkelgrau-1900756",
+      "merchandiseId": "gid://shopify/ProductVariant/60122676920704",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "FTM Gaming Powerbank 5000mAh",
+      "sku": "AK FTM GAMING POWERBANK",
+      "observedPriceCHF": 55.95,
+      "observedInventory": 637,
+      "handle": "ftm-gaming-powerbank-5000-mah-magsafe-200x-games-1955043",
+      "merchandiseId": "gid://shopify/ProductVariant/58466973450624",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "Logitech Portable Webcam C920",
+      "sku": "VI LO WEBCAM C920 REFRESH",
+      "observedPriceCHF": 79,
+      "observedInventory": 622,
+      "handle": "logitech-portable-webcam-c920-15-mp-usb-390833",
+      "merchandiseId": "gid://shopify/ProductVariant/60122705265024",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "onit Pro Solar-Powerbank 10000mAh",
+      "sku": "AK ONIT POWERBANK SOLAR 10.8W",
+      "observedPriceCHF": 58.85,
+      "observedInventory": 617,
+      "handle": "onit-pro-solar-powerbank-pd-10000mah-10000-mah-10-8w-solar-15w-wl-schwarz-1733518",
+      "merchandiseId": "gid://shopify/ProductVariant/58466977579392",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "Lenovo Performance FHD Webcam USB-C",
+      "sku": "VI LENOVO PERFORMANCE WEBCAM",
+      "observedPriceCHF": 77.65,
+      "observedInventory": 458,
+      "handle": "lenovo-performance-fhd-webcam-usb-c-1080p-30-fps-1-8m-kabel-1318710",
+      "merchandiseId": "gid://shopify/ProductVariant/58468458267008",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "Logitech Webcam C925e",
+      "sku": "VI LO WEBCAM C925E",
+      "observedPriceCHF": 94,
+      "observedInventory": 325,
+      "handle": "logitech-webcam-c925e-usb-2-0-469133",
+      "merchandiseId": "gid://shopify/ProductVariant/58467159966080",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "Logitech Webcam C920S Pro HD",
+      "sku": "VI LO C920S",
+      "observedPriceCHF": 119,
+      "observedInventory": 313,
+      "handle": "logitech-webcam-c920s-pro-hd-usb-1134531",
+      "merchandiseId": "gid://shopify/ProductVariant/58467066478976",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "4smarts Solar-Powerbank Rugged",
+      "sku": "AK 4S RUGGED TITANPACK 496560",
+      "observedPriceCHF": 62.3,
+      "observedInventory": 200,
+      "handle": "4smarts-solar-powerbank-rugged-tp-20000mah-20w-schwarz-qi-ladegerat-15w-1383438",
+      "merchandiseId": "gid://shopify/ProductVariant/58471163560320",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "4smarts MagSafe SSD Gehäuse",
+      "sku": "TKMHA 4S SSD MAG",
+      "observedPriceCHF": 40.8,
+      "observedInventory": 162,
+      "handle": "4smarts-magsafe-ssd-gehause-mit-kickstand-bis-2tb-ssd-fur-smartphone-1717771",
+      "merchandiseId": "gid://shopify/ProductVariant/58477317947776",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "Sony On-Ear-Kopfhörer MDR-ZX310",
+      "sku": "SMA KH SO MDR-ZX310B",
+      "observedPriceCHF": 52.9,
+      "observedInventory": 611,
+      "handle": "sony-on-ear-kopfhorer-mdr-zx310-schwarz-314195",
+      "merchandiseId": "gid://shopify/ProductVariant/60122706870656",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "Philips Bluetooth-Kopfhörer ANC TAH6506",
+      "sku": "SMA KH PH TAH6506BK/00",
+      "observedPriceCHF": 100,
+      "observedInventory": 327,
+      "handle": "philips-tah6506bk-00-bluetooth-kopfhorer-over-ear-anc-bis-zu-30h-akkulaufzeit-1303157",
+      "merchandiseId": "gid://shopify/ProductVariant/58467047932288",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "Philips TV-Kopfhörer SHD6000",
+      "sku": "SMA KH PH SHD6000BK/12",
+      "observedPriceCHF": 79,
+      "observedInventory": 288,
+      "handle": "philips-shd6000bk-12-tv-kopfhorer-schwarz-30m-30h-schnelle-einrichtung-2137902",
+      "merchandiseId": "gid://shopify/ProductVariant/60122790625664",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "onit Büro-/Gaming-Tisch höhenverstellbar",
+      "sku": "SP GAZ ONIT F10072",
+      "observedPriceCHF": 169,
+      "observedInventory": 279,
+      "handle": "onit-buro-gaming-tisch-carbon-hohenverst-platte-3teilig-140x60cm-1969677",
+      "merchandiseId": "gid://shopify/ProductVariant/60122794197376",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "Skullcandy Crusher Wireless Over-Ear",
+      "sku": "SMA KH SKCANDY CRUSHER BL",
+      "observedPriceCHF": 59,
+      "observedInventory": 189,
+      "handle": "skullcandy-crusher-over-ear-kopfhorer-black-wireless-626646",
+      "merchandiseId": "gid://shopify/ProductVariant/60122858324352",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "Urbanista Palo Alto In-Ear",
+      "sku": "SMA KH URB PALO ALTO BLK",
+      "observedPriceCHF": 79,
+      "observedInventory": 185,
+      "handle": "urbanista-palo-alto-tw-in-ear-kopfhorer-midnight-black-nc-bis-45h-akku-1858432",
+      "merchandiseId": "gid://shopify/ProductVariant/58467065397632",
+      "status": "pending_supplier_cost_and_margin_validation"
+    },
+    {
+      "title": "HiFuture Smart Watch Aura 2",
+      "sku": "TKMSW HIF AURA2 SCHWARZ",
+      "observedPriceCHF": 75.9,
+      "observedInventory": 141,
+      "handle": "hifuture-smart-watch-aura-2-schwarz-1-32-amoled-smartwatch-1959592",
+      "merchandiseId": "gid://shopify/ProductVariant/58467833676160",
+      "status": "pending_supplier_cost_and_margin_validation"
+    }
+  ]
+}
