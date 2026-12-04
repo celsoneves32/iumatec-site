@@ -39,8 +39,8 @@ const MIN_NET_MARGIN = 0.10;
 const MIN_NET_PROFIT = 2.00;
 const PAYMENT_RATE = 0.02;
 const PAYMENT_FIXED = 0.30;
-const FREE_SHIPPING_FROM = 49;
-const SHIPPING_RESERVE = 5.90;
+const FREE_SHIPPING_FROM = 99;
+const SHIPPING_RESERVE = 8.90;
 
 function readJson(relativePath) {
   const fullPath = path.join(process.cwd(), relativePath);
@@ -356,7 +356,7 @@ function protectedSellingPrice(product) {
   // OU
   // - o prÃƒÆ’Ã‚Â³prio preÃƒÆ’Ã‚Â§o mÃƒÆ’Ã‚Â­nimo entra na zona de envio grÃƒÆ’Ã‚Â¡tis
   //
-  // reservar CHF 5.90.
+  // reservar CHF 8.90 (including direct delivery).
   // ==========================================================
 
   const currentTriggersFreeShipping =
