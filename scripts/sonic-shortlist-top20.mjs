@@ -12,6 +12,7 @@ const masterPath = arg("master");
 const mapPath = arg("shopify-map");
 const mapReportPath = arg("map-report");
 const outPath = arg("out");
+const priceAuditOutPath = arg("price-audit-out");
 if (!masterPath || !mapPath || !mapReportPath || !outPath) {
   console.error("Usage: node scripts/sonic-shortlist-top20.mjs --master=PATH --shopify-map=PATH --map-report=PATH --out=PATH");
   process.exit(2);
@@ -19,6 +20,7 @@ if (!masterPath || !mapPath || !mapReportPath || !outPath) {
 const paths = [masterPath, mapPath, mapReportPath].map(p => path.resolve(p));
 const output = path.resolve(outPath);
 if (paths.includes(output)) throw new Error("Output would overwrite source file");
+if (priceAuditOutPath && (paths.includes(path.resolve(priceAuditOutPath)) || path.resolve(priceAuditOutPath)===output)) throw new Error("Price audit output would overwrite input or shortlist");
 const load = (p) => {
   if (!fs.existsSync(p) || !fs.statSync(p).isFile()) throw new Error("Missing file: " + p);
   return JSON.parse(fs.readFileSync(p, "utf8"));
@@ -141,7 +143,27 @@ for (const p of master) {
   const quality=margin*100*2 + Math.min(stock,20)*0.35 +
     Math.min(profit,60)*0.10 + Math.min(description.length,300)/100 -
     Math.max(0,(price-1500)/1000);
-  shortlist.push({ ...selected,family,brand,reviewScore:Number(quality.toFixed(2)) });
+  const reference=money(p.ecpr), original=money(p.originalPrice);
+  const grossCost=costGross;
+  const priceToCost=price/costNet;
+  const flags=[];
+  // ECPR is supplier's optional reference price, NOT a binding market price.
+  // High margins are signals for review, not proof of an incorrect price.
+  if (margin>=0.45) flags.push("margin-at-least-45-percent");
+  if (priceToCost>=2.2) flags.push("retail-over-2.2x-net-cost");
+  if (reference>0 && price>=reference*1.5) flags.push("retail-at-least-1.5x-supplier-reference");
+  if (original>0 && price>=original*1.5) flags.push("retail-at-least-1.5x-previous-price");
+  const anomaly={
+    risk:flags.length ? "REVIEW_PRICE_ANOMALY" : "NO_RULE_BASED_ANOMALY",
+    reasons:flags,
+    supplierReferencePriceChf:reference>0?reference:null,
+    previousPriceChf:original>0?original:null,
+    priceToNetCostRatio:Number(priceToCost.toFixed(2)),
+    supplierGrossCostChf:grossCost,
+    marketPriceVerified:false,
+    realShippingCostVerified:false,
+  };
+  shortlist.push({ ...selected,family,brand,reviewScore:Number(quality.toFixed(2)),priceAudit:anomaly });
 }
 shortlist.sort((a,b)=>b.reviewScore-a.reviewScore || b.stockSnapshot-a.stockSnapshot ||
   a.sku.localeCompare(b.sku));
@@ -149,11 +171,38 @@ const selectedTop=[];
 const familyCount=new Map(),brandCount=new Map();
 for (const item of shortlist) {
   if (selectedTop.length>=20) break;
+  if (item.priceAudit.reasons.length) continue;
   if ((familyCount.get(item.family)||0)>=4) continue;
   if ((brandCount.get(item.brand)||0)>=4) continue;
   selectedTop.push(item);
   familyCount.set(item.family,(familyCount.get(item.family)||0)+1);
   brandCount.set(item.brand,(brandCount.get(item.brand)||0)+1);
+}
+const priceAudit={
+  generatedAt:new Date().toISOString(),
+  mode:"OFFLINE_READ_ONLY_PRICE_ANOMALY_SCREEN",
+  source:"Master + Shopify identity export snapshot; ECPR is supplier reference, NOT verified market price",
+  assumptions:{shippingReserveChf:5.90,shippingPolicyReview:"Current store shipping CHF 9.90, free from CHF 99; actual carrier and supplier shipping not verified"},
+  eligibleBeforePriceAnomalyScreen:shortlist.length,
+  withRuleBasedAnomaly:shortlist.filter(x=>x.priceAudit.reasons.length>0).length,
+  withoutRuleBasedAnomaly:shortlist.filter(x=>x.priceAudit.reasons.length===0).length,
+  flagsCount:Object.fromEntries(["margin-at-least-45-percent","retail-over-2.2x-net-cost","retail-at-least-1.5x-supplier-reference","retail-at-least-1.5x-previous-price"].map(flag=>[flag,shortlist.filter(x=>x.priceAudit.reasons.includes(flag)).length])),
+  // All 1,217 candidates available for human comparison. This file is NOT an import feed.
+  candidates:shortlist.map(x=>({
+    litm:x.litm,sku:x.sku,ean:x.ean,title:x.title,category:x.category,
+    family:x.family,brand:x.brand,stockSnapshot:x.stockSnapshot,
+    sellingPriceChf:x.sellingPriceChf,purchaseCostNetSnapshotChf:x.purchaseCostNetSnapshotChf,
+    minimumSafePriceChf:x.minimumSafePriceChf,estimatedNetProfitChf:x.estimatedNetProfitChf,
+    estimatedNetMarginPct:x.estimatedNetMarginPct,priceAudit:x.priceAudit,
+  })),
+  approvedForPublication:0,
+  authorizedPriceChanges:false,
+  authorizedShopifyWrites:false,
+};
+if (priceAuditOutPath) {
+  const dst=path.resolve(priceAuditOutPath);
+  fs.mkdirSync(path.dirname(dst),{recursive:true});
+  fs.writeFileSync(dst,JSON.stringify(priceAudit,null,2),"utf8");
 }
 const report={
   createdAt:new Date().toISOString(),
@@ -165,6 +214,9 @@ const report={
   consideredAfterStrictFilters:shortlist.length,
   rejectedReasons:exclusions,
   diversification:{maxPerFamily:4,maxPerBrand:4,selectedByFamily:Object.fromEntries(familyCount)},
+  priceAuditSummary:{screened:priceAudit.eligibleBeforePriceAnomalyScreen,
+    flagged:priceAudit.withRuleBasedAnomaly,unflagged:priceAudit.withoutRuleBasedAnomaly,
+    priceAuditFile:priceAuditOutPath?path.resolve(priceAuditOutPath):null},
   top20:selectedTop,
   approvedForPublication:0,
   authorizedShopifyWrites:false,
@@ -172,4 +224,4 @@ const report={
 };
 fs.mkdirSync(path.dirname(output),{recursive:true});
 fs.writeFileSync(output,JSON.stringify(report,null,2),"utf8");
-console.log(JSON.stringify({output,consideredAfterStrictFilters:report.consideredAfterStrictFilters,top20:report.top20.length,exclusions,approvedForPublication:0},null,2));
+console.log(JSON.stringify({output,priceAuditOutput:priceAuditOutPath?path.resolve(priceAuditOutPath):null,consideredAfterStrictFilters:report.consideredAfterStrictFilters,priceAuditSummary:report.priceAuditSummary,top20:report.top20.length,exclusions,approvedForPublication:0},null,2));
