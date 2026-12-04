@@ -8,7 +8,7 @@ const script=path.resolve("scripts/sonic-shortlist-top20.mjs");
 const good=(sku,ean,litm)=>({
   sku,ean,litm,title:"Lenovo USB-C Computer Adapter",description:"Quality notebook USB-C adapter with cable",
   image:"https://example.test/adapter.jpg",stockQty:12,price:80,minimumSafePrice:70,
-  purchaseCostNet:35,purchaseCostInclVat:37.835,vat:0.081,selectedSupplier:"alltron",selectedStockSupplier:"alltron",
+  purchaseCostNet:55,purchaseCostInclVat:59.455,vat:0.081,selectedSupplier:"alltron",selectedStockSupplier:"alltron",
   packUnitReviewRequired:false,iumatecCategory:"Computer",
 });
 function run(rows,map=[],extra={}){
@@ -87,4 +87,22 @@ test("limits top20 concentration per family and brand",()=>{
   assert.equal(r.status,0,r.stderr);
   assert.equal(report.top20.length,4);
   assert.equal(report.diversification.selectedByFamily.Portateis,4);
+});
+
+test("flags inflated prices without approving changes",()=>{
+  const x=good("NO LE ADAPTER A","7610000000001","1234");
+  x.price=239;x.minimumSafePrice=70;x.purchaseCostNet=52.08;x.purchaseCostInclVat=56.29848;x.ecpr=80;x.originalPrice=90;
+  const {r,report}=run([x],[{sku:"OTHER"}]);
+  assert.equal(r.status,0,r.stderr);
+  assert.equal(report.consideredAfterStrictFilters,1);
+  assert.equal(report.priceAuditSummary.flagged,1);
+  assert.equal(report.top20.length,0);
+  assert.equal(report.approvedForPublication,0);
+});
+test("does not mistake supplier ECPR for a verified market price",()=>{
+  const x=good("NO LE ADAPTER A","7610000000001","1234");x.ecpr=90;
+  const {r,report}=run([x],[{sku:"OTHER"}]);
+  assert.equal(r.status,0,r.stderr);
+  assert.equal(report.priceAuditSummary.unflagged,1);
+  assert.equal(report.top20.length,1);
 });
