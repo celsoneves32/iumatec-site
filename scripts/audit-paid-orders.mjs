@@ -1,4 +1,8 @@
-﻿import dotenv from "dotenv";
+import { assessShipping } from "./shipping-policy.mjs";
+import { recentSupplierSnapshot, standardShipping, toCents } from "../lib/sonic/commercial.mjs";
+import { reconcileOrder, shopChf } from "../lib/sonic/purchase-economics.mjs";
+import { buildAlsoOffer } from "../integrations/suppliers/also-offer.mjs";
+import dotenv from "dotenv";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -31,10 +35,10 @@ const TOKEN = String(
 const API_VERSION = String(
   process.env.SHOPIFY_ADMIN_API_VERSION ||
     process.env.SHOPIFY_API_VERSION ||
-    "2025-04",
+    "2026-10",
 ).trim();
 
-const MASTER_FILE = path.join(
+const MASTER_FILE = process.env.SONIC_ORDER_MASTER || path.join(
   ROOT,
   "integrations",
   "alltron",
@@ -49,10 +53,18 @@ const OUT_DIR = path.join(
   "out",
 );
 
-const REPORT_FILE = path.join(
+const REPORT_FILE = process.env.SONIC_ORDER_REPORT || path.join(
   OUT_DIR,
   "paid-orders-audit.json",
 );
+
+const evidence = process.env.SONIC_ORDER_EVIDENCE
+  ? JSON.parse(fs.readFileSync(process.env.SONIC_ORDER_EVIDENCE, "utf8"))
+  : {};
+
+const orderName = process.argv[2];
+if (orderName && !/^#?\d+$/.test(orderName)) throw new Error("Usage: node scripts/audit-paid-orders.mjs [#order]");
+const exactName = orderName ? "#" + orderName.replace(/^#/, "") : null;
 
 if (!DOMAIN) {
   throw new Error("Missing SHOPIFY_STORE_DOMAIN");
@@ -82,7 +94,8 @@ function normalizeSku(value) {
 }
 
 function normalizeEan(value) {
-  return txt(value).replace(/\D/g, "");
+  const barcode = txt(value);
+  return /^(?:\d{8}|\d{12,14})$/.test(barcode) ? barcode : "";
 }
 
 function normalizeGid(value) {
@@ -90,7 +103,7 @@ function normalizeGid(value) {
 
   if (!text) return "";
 
-  const match = text.match(/(\d+)$/);
+  const match = text.match(/^gid:\/\/shopify\/ProductVariant\/(\d+)$/);
 
   return match ? match[1] : text;
 }
@@ -222,9 +235,22 @@ function resolveProduct(line) {
     line.sku || line.variant?.sku,
   );
 
-  const barcode = normalizeEan(
-    line.variant?.barcode,
-  );
+  const barcodes = [...new Set((line.variant?.barcodes?.nodes?.map(entry => entry.value) ??
+    [line.variant?.barcode]).map(normalizeEan).filter(Boolean))];
+  const barcode = barcodes.length === 1 ? barcodes[0] : "";
+  const consistent = product => {
+    const ids = [product.merchandiseId, product.shopifyVariantId, product.variantId]
+      .map(normalizeGid).filter(Boolean);
+    const ean = normalizeEan(product.ean);
+    if (variantId && ids.some(id => id !== variantId)) return false;
+    if (ean && barcodes.length && !barcodes.includes(ean)) return false;
+    // Without a verified variant, require both SKU and barcode to match.
+    return Boolean(
+      (variantId && ids.includes(variantId)) ||
+      (sku && ean && barcodes.includes(ean) &&
+        [product.sku, product.litm, product.alltronSku].map(normalizeSku).includes(sku)),
+    );
+  };
 
   const attempts = [
     {
@@ -247,66 +273,12 @@ function resolveProduct(line) {
   for (const attempt of attempts) {
     if (!attempt.key) continue;
 
-    const candidates =
-      attempt.map.get(attempt.key) || [];
-
+    const candidates = (attempt.map.get(attempt.key) || []).filter(consistent);
     if (candidates.length === 1) {
-      return {
-        product: candidates[0],
-        matchedBy: attempt.type,
-        ambiguous: false,
-      };
+      return { product: candidates[0], matchedBy: attempt.type, ambiguous: false };
     }
-
     if (candidates.length > 1) {
-      let refined = candidates;
-
-      if (sku) {
-        const skuMatched = refined.filter(
-          (product) =>
-            [
-              product.sku,
-              product.litm,
-              product.alltronSku,
-            ]
-              .map(normalizeSku)
-              .includes(sku),
-        );
-
-        if (skuMatched.length === 1) {
-          return {
-            product: skuMatched[0],
-            matchedBy: `${attempt.type}+sku`,
-            ambiguous: false,
-          };
-        }
-
-        if (skuMatched.length) {
-          refined = skuMatched;
-        }
-      }
-
-      if (barcode) {
-        const eanMatched = refined.filter(
-          (product) =>
-            normalizeEan(product.ean) === barcode,
-        );
-
-        if (eanMatched.length === 1) {
-          return {
-            product: eanMatched[0],
-            matchedBy: `${attempt.type}+ean`,
-            ambiguous: false,
-          };
-        }
-      }
-
-      return {
-        product: null,
-        matchedBy: attempt.type,
-        ambiguous: true,
-        candidates: candidates.length,
-      };
+      return { product: null, matchedBy: attempt.type, ambiguous: true, candidates: candidates.length };
     }
   }
 
@@ -334,26 +306,32 @@ const ORDERS_QUERY = `
         name
         createdAt
         cancelledAt
+        test
         displayFinancialStatus
         displayFulfillmentStatus
 
-        totalPriceSet {
-          shopMoney {
-            amount
-            currencyCode
-          }
-        }
+        taxesIncluded
+        currentSubtotalPriceSet { shopMoney { amount currencyCode } }
+        currentTotalPriceSet { shopMoney { amount currencyCode } }
+        currentTotalTaxSet { shopMoney { amount currencyCode } }
+        currentShippingPriceSet { shopMoney { amount currencyCode } }
+        totalRefundedSet { shopMoney { amount currencyCode } }
+        transactions { kind status fees { amount { amount currencyCode } } }
+        shippingAddress { zip city countryCodeV2 }
+        fulfillments { id status trackingInfo { company number url } }
         lineItems(first: 100) {
+          pageInfo { hasNextPage }
           nodes {
             id
             title
             quantity
+            currentQuantity
             sku
 
             variant {
               id
               sku
-              barcode
+              ${API_VERSION >= "2026-10" ? "barcodes(first: 20) { nodes { value } }" : "barcode"}
 
               product {
                 id
@@ -374,11 +352,34 @@ const data = await shopifyAdmin(
   ORDERS_QUERY,
   {
     first: 50,
-    query: "financial_status:paid",
+    query: exactName ? "name:" + exactName : "financial_status:paid",
   },
 );
 
-const orders = data?.orders?.nodes || [];
+const orders = (data?.orders?.nodes || []).filter(order => !exactName || order.name === exactName);
+if (exactName && orders.length !== 1) throw new Error("Exact Shopify order not found or ambiguous");
+
+function financeFor(order) {
+  try {
+    const settled = order.transactions.filter(transaction =>
+      transaction.status === "SUCCESS" && ["SALE", "CAPTURE"].includes(transaction.kind));
+    const paymentFee = settled.length && settled.every(transaction => transaction.fees?.length)
+      ? settled.flatMap(transaction => transaction.fees)
+          .reduce((sum, fee) => sum + toCents(shopChf(fee.amount)), 0) / 100
+      : null;
+    return {
+      outputVat: shopChf(order.currentTotalTaxSet.shopMoney),
+      shippingCharged: shopChf(order.currentShippingPriceSet.shopMoney),
+      taxKnown: true,
+      taxesIncluded: order.taxesIncluded,
+      subtotal: shopChf(order.currentSubtotalPriceSet.shopMoney),
+      paymentFee,
+      shippingQuotes: evidence[order.id]?.shippingQuotes,
+    };
+  } catch {
+    return { taxKnown: false };
+  }
+}
 
 /*
  * S? consideramos automaticamente process?veis pedidos:
@@ -391,7 +392,7 @@ const orders = data?.orders?.nodes || [];
  */
 
 function classifyOrder(order) {
-  if (order.cancelledAt) {
+  if (order.cancelledAt || order.test) {
     return "DONE";
   }
 
@@ -407,9 +408,13 @@ function classifyOrder(order) {
    * ON_HOLD, PARTIAL, SCHEDULED ou qualquer
    * estado desconhecido exige revis?o manual.
    */
-  if (
-    order.displayFulfillmentStatus === "UNFULFILLED"
-  ) {
+  if (order.lineItems?.pageInfo?.hasNextPage || !order.lineItems?.nodes?.length ||
+      order.lineItems.nodes.some(line => line.quantity !== line.currentQuantity) ||
+      order.displayFinancialStatus !== "PAID" ||
+      order.totalRefundedSet?.shopMoney?.currencyCode !== "CHF" ||
+      Number(order.totalRefundedSet.shopMoney.amount) !== 0) return "REVIEW";
+
+  if (order.displayFulfillmentStatus === "UNFULFILLED") {
     return "READY";
   }
 
@@ -446,6 +451,7 @@ const report = {
     unmatchedProducts: 0,
     ambiguousProducts: 0,
     selectedAlltron: 0,
+    selectedAlso: 0,
     selectedNone: 0,
   },
 
@@ -477,9 +483,10 @@ console.log(
 for (const order of [
   ...readyOrders,
   ...reviewOrders,
+  ...doneOrders,
 ]) {
   const money =
-    order.totalPriceSet?.shopMoney || {};
+    order.currentTotalPriceSet?.shopMoney || {};
 
   console.log(
     "\n----------------------------------------",
@@ -522,12 +529,13 @@ for (const order of [
     createdAt: order.createdAt,
     financialStatus:
       order.displayFinancialStatus,
-    fulfillmentStatus:
-      order.displayFulfillmentStatus,
+    fulfillmentStatus: order.displayFulfillmentStatus,
+    finance: financeFor(order),
+    tracking: order.fulfillments ?? [],
     total: {
       amount: money.amount || null,
-      currency:
-        money.currencyCode || null,
+      currencyCode: money.currencyCode || null,
+      currency: money.currencyCode || null,
     },
     destination: order.shippingAddress
       ? {
@@ -576,7 +584,7 @@ for (const order of [
     let itemReport = {
       lineItemId: line.id,
       title: line.title,
-      quantity: line.quantity,
+      quantity: line.currentQuantity,
       shopifySku:
         line.sku ||
         line.variant?.sku ||
@@ -584,7 +592,7 @@ for (const order of [
       shopifyVariantId:
         line.variant?.id || null,
       barcode:
-        line.variant?.barcode || null,
+        line.variant?.barcodes?.nodes?.[0]?.value || line.variant?.barcode || null,
       matched: false,
       ambiguous:
         Boolean(resolution.ambiguous),
@@ -636,15 +644,38 @@ for (const order of [
       `EAN: ${product.ean || "-"}`,
     );
 
-    const selection = selectSupplier([
-      buildAlltronOffer(product),
-    ]);
+    const offers = [];
+    if (!product.packUnitReviewRequired && !String(product.priceSafetyStatus).startsWith("blocked")) {
+      const alltron = buildAlltronOffer(product);
+      if (/^\d+$/.test(alltron.supplierSku) &&
+          (!product.selectedStockSupplier || product.selectedStockSupplier === "alltron") &&
+          alltron.stock >= line.currentQuantity) offers.push(alltron);
+
+      // A curated mapping, verified stock ownership and a documented freight quote
+      // must agree before the ALSO adapter can be considered for this order.
+      const alsoQuote = evidence[order.id]?.shippingQuotes?.also;
+      if (process.env.IUMATEC_ALSO_ENABLED === "true" && alsoQuote?.reference &&
+          Number.isFinite(alsoQuote.grossCost) && alsoQuote.grossCost >= 0 &&
+          product.selectedSupplier === "also" && product.selectedStockSupplier === "also" &&
+          recentSupplierSnapshot(product.alsoStockObservedAtMs) &&
+          product.alsoProductId && String(product.alsoProductId) === String(product.selectedSupplierSku) &&
+          String(product.alsoProductId) === String(product.selectedStockSupplierSku) &&
+          num(product.stockQty) >= line.currentQuantity) {
+        offers.push(buildAlsoOffer({
+          productId: product.alsoProductId, costNet: product.purchaseCostNet,
+          stock: product.stockQty, available: true,
+        }, product));
+      }
+    }
+    const selection = selectSupplier(offers);
 
     const supplier =
       selection.selectedSupplier || "";
 
     if (supplier === "alltron") {
       report.summary.selectedAlltron++;
+    } else if (supplier === "also") {
+      report.summary.selectedAlso++;
     } else {
       report.summary.selectedNone++;
     }
@@ -681,8 +712,10 @@ for (const order of [
       }`,
     );
 
+    const shipping = assessShipping(product);
     itemReport = {
       ...itemReport,
+      standardShipping: shipping.status === "SAFE" && !shipping.freight,
       matched: true,
       master: {
         litm:
@@ -697,6 +730,7 @@ for (const order of [
       supplier: {
         selected:
           supplier || null,
+        supplierSku: selection.selectedSupplierSku || null,
         costNet:
           num(
             selection.selectedPurchaseCostNet,
@@ -723,13 +757,23 @@ for (const order of [
     );
   }
 
+  if (orderReport.finance.taxKnown && orderReport.items.length &&
+      (orderReport.finance.taxesIncluded || orderReport.finance.outputVat === 0) &&
+      orderReport.destination?.country === "CH" && orderReport.items.every(item => item.standardShipping)) {
+    orderReport.finance.expectedStandardShipping = standardShipping(orderReport.finance.subtotal);
+  }
+  orderReport.realEconomics = order.test || order.cancelledAt || order.lineItems?.pageInfo?.hasNextPage ||
+    order.displayFinancialStatus !== "PAID" || Number(order.totalRefundedSet?.shopMoney?.amount) !== 0
+    ? { status: "REVIEW", reason: "order-outside-automatic-reconciliation" }
+    : reconcileOrder(orderReport, evidence[order.id]?.actual);
+
   report.orders.push(
     orderReport,
   );
 }
 
 fs.mkdirSync(
-  OUT_DIR,
+  path.dirname(REPORT_FILE),
   {
     recursive: true,
   },
@@ -742,7 +786,7 @@ fs.writeFileSync(
     null,
     2,
   ),
-  "utf8",
+  { encoding: "utf8", mode: 0o600 },
 );
 
 console.log(

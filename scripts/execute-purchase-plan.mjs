@@ -1,3 +1,4 @@
+import { estimatePurchase } from "../lib/sonic/purchase-economics.mjs";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -159,6 +160,29 @@ const sourceOrders =
     ? purchasePlan.purchaseOrders
     : [];
 
+const purchasesByOrder = new Map();
+for (const purchase of sourceOrders) {
+  const id = text(purchase?.sourceOrder?.id);
+  if (!id) continue;
+  const purchases = purchasesByOrder.get(id) || [];
+  purchases.push(purchase);
+  purchasesByOrder.set(id, purchases);
+}
+
+const guardByOrder = new Map();
+for (const [id, purchases] of purchasesByOrder) {
+  const first = purchases[0].sourceOrder;
+  if (new Set(purchases.map(purchase => purchase.supplier)).size !== purchases.length ||
+      purchases.some(purchase => purchase.status !== "READY_FOR_PURCHASE" ||
+        JSON.stringify(purchase.sourceOrder) !== JSON.stringify(first))) continue;
+  const recomputed = purchases.map(purchase => ({
+    ...purchase,
+    purchaseCostGross: (purchase.items || []).reduce((sum, item) =>
+      sum + money(number(item.costGrossUnit) * number(item.quantity)), 0),
+  }));
+  guardByOrder.set(id, estimatePurchase(first, recomputed));
+}
+
 const seenRefs = new Set();
 
 const executionOrders = [];
@@ -202,12 +226,22 @@ for (const purchaseOrder of sourceOrders) {
     );
   }
 
+  if (guardByOrder.get(purchaseOrder.sourceOrder?.id)?.status !== "PASS") {
+    errors.push("order-margin-guard");
+  }
+
   if (!supplier) {
     errors.push("missing-supplier");
   }
 
   if (!items.length) {
     errors.push("no-items");
+  }
+
+  const requested = new Map();
+  for (const item of items) {
+    const sku = text(item.supplierSku || item.litm);
+    requested.set(sku, (requested.get(sku) || 0) + number(item.quantity));
   }
 
   let calculatedNet = 0;
@@ -268,8 +302,7 @@ for (const purchaseOrder of sourceOrders) {
       }
 
       if (
-        !directShip &&
-        supplierStock < quantity
+        supplierStock < requested.get(supplierSku)
       ) {
         itemErrors.push(
           "insufficient-supplier-stock",
@@ -354,7 +387,7 @@ for (const purchaseOrder of sourceOrders) {
     sourceOrder:
       text(
         purchaseOrder.orderName ||
-        purchaseOrder.sourceOrder ||
+        purchaseOrder.sourceOrder?.name ||
         "",
       ),
     supplier,

@@ -7,6 +7,23 @@ on:
     paths:
       - "scripts/sync-master-shopify.mjs"
       - "scripts/shipping-policy.mjs"
+      - "scripts/audit-paid-orders.mjs"
+      - "scripts/build-master-catalog.mjs"
+      - "scripts/parseAlltronProducts.mjs"
+      - "scripts/build-also-*.mjs"
+      - "scripts/build-purchase-plan.mjs"
+      - "scripts/execute-purchase-plan.mjs"
+      - "scripts/confirm-supplier-tracking.mjs"
+      - "integrations/suppliers/**"
+      - "lib/sonic/**"
+      - "app/api/webhooks/shopify/orders-paid/**"
+      - "app/api/admin/sonic-invoice/**"
+      - "app/api/konto/bestellungen/**"
+      - "supabase/migrations/*sonic_invoices.sql"
+      - "tests/sonic-commercial.test.mjs"
+      - "tests/sonic-alltron-identifiers.test.mjs"
+      - "tests/sonic-also-official-stock.test.mjs"
+      - "tests/sonic-invoice.test.ts"
       - "tests/sync-master-shopify-safety.test.mjs"
       - ".github/workflows/sonic-shopify-safety.yml"
   workflow_dispatch:
@@ -17,7 +34,7 @@ permissions:
 jobs:
   verify-sonic:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -25,7 +42,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
       - name: Syntax validation
         run: node --check scripts/sync-master-shopify.mjs
       - name: Safety regression tests (no production secrets)
-        run: node --test tests/sync-master-shopify-safety.test.mjs
+        run: node --import tsx --test tests/*.test.mjs tests/sonic-invoice.test.ts scripts/shipping*.test.mjs

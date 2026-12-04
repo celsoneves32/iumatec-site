@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { downloadInvoice, invoiceStatus, invoicingEnabled } from "@/lib/sonic/invoice-jobs";
 import {
   clearSession, getSession, refreshedSession, saveSession, storeDomain,
 } from "@/lib/shopifyCustomerAuth";
@@ -85,6 +86,8 @@ export async function GET(req: NextRequest) {
     return response;
   }
   const rawId = req.nextUrl.searchParams.get("id");
+  const invoiceDownload = req.nextUrl.searchParams.get("invoice") === "1";
+  if (invoiceDownload && (!rawId || !invoicingEnabled())) return json({ error: "not_found" }, 404);
   const after = req.nextUrl.searchParams.get("after");
   if (rawId !== null && !/^gid:\/\/shopify\/Order\/\d+$/.test(rawId)) return json({ error: "invalid_order_id" }, 400);
   if (after !== null && (after.length > 1200 || /[\x00-\x1f]/.test(after))) return json({ error: "invalid_cursor" }, 400);
@@ -113,6 +116,26 @@ export async function GET(req: NextRequest) {
         hasNextPage: Boolean(connection.pageInfo?.hasNextPage),
         endCursor: connection.pageInfo?.endCursor ?? null,
       };
+    }
+    if (rawId && invoicingEnabled()) {
+      // The Customer Account API authorizes the order using the buyer's session.
+      const order = output.order as Record<string, unknown> | undefined;
+      if (invoiceDownload) {
+        if (order?.id !== rawId) return json({ error: "not_found" }, 404);
+        const pdf = await downloadInvoice(rawId);
+        if (!pdf) return json({ error: "not_found" }, 404);
+        const response = new NextResponse(pdf, { headers: {
+          ...headers,
+          "Content-Type": "application/pdf",
+          "Content-Disposition": 'attachment; filename="Rechnung-IUM-' + rawId.split("/").pop() + '.pdf"',
+        } });
+        if (current !== previous) saveSession(response, current);
+        return response;
+      }
+      if (order?.id === rawId) {
+        const status = await invoiceStatus(rawId).catch(() => null);
+        order.invoiceAvailable = Boolean(status?.archived_at);
+      }
     }
     const response = json(output);
     if (current !== previous) saveSession(response, current);

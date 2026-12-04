@@ -1,4 +1,4 @@
-﻿import fs from "node:fs";
+import fs from "node:fs";
 import path from "node:path";
 
 const ROOT = process.cwd();
@@ -35,6 +35,18 @@ function mpnKey(value) {
   return text(value).toUpperCase();
 }
 
+function validGtin(value) {
+  if (!/^(?:\d{8}|\d{12,14})$/.test(value) || /^0+$/.test(value)) return false;
+  const digits = [...value].map(Number);
+  const checkDigit = digits.pop();
+  const sum = digits.reverse().reduce((total, digit, index) => total + digit * (index % 2 ? 1 : 3), 0);
+  return (10 - sum % 10) % 10 === checkDigit;
+}
+
+const verifiedOffers = process.env.SONIC_ALSO_VERIFIED_OFFERS
+  ? JSON.parse(fs.readFileSync(process.env.SONIC_ALSO_VERIFIED_OFFERS, "utf8"))
+  : {};
+
 console.log("A carregar master...");
 
 const masterRaw = JSON.parse(
@@ -52,6 +64,10 @@ console.log("A carregar ALSO index...");
 const alsoIndex = JSON.parse(
   fs.readFileSync(ALSO_INDEX_FILE, "utf8"),
 );
+
+if (alsoIndex.stockPolicy !== "official-stock-by-product-id" || !alsoIndex.source?.stock?.mtimeMs) {
+  throw new Error("ALSO index requires an official stock snapshot");
+}
 
 const masterMpnCounts = new Map();
 
@@ -118,6 +134,18 @@ for (const product of products) {
     continue;
   }
 
+  const verified = verifiedOffers[alsoProductId];
+  const ean = text(verified?.ean);
+  const expectedBrand = mpnKey(product.brand);
+  const matchesEvidence = Boolean(
+    validGtin(ean) && ean === text(product.ean ?? product.barcode) &&
+    expectedBrand && mpnKey(verified.brand) === expectedBrand && mpnKey(verified.mpn) === mpn &&
+    verified.packagingVerified === true && Number.isSafeInteger(verified.packUnits) &&
+    verified.packUnits > 0 && text(verified.shippingQuoteReference) &&
+    typeof verified.shippingCostGross === "number" &&
+    Number.isFinite(verified.shippingCostGross) && verified.shippingCostGross >= 0,
+  );
+
   const mapping = {
     mpn,
 
@@ -144,13 +172,20 @@ for (const product of products) {
 
     also: {
       productId: alsoProductId,
+      ...(matchesEvidence ? {
+        ean: text(verified.ean),
+        packagingVerified: true,
+        shippingQuoteReference: text(verified.shippingQuoteReference),
+        shippingCostGross: verified.shippingCostGross,
+      } : {}),
 
       manufacturerPartNumber:
         also.manufacturerPartNumber ??
         mpn,
 
-      stock:
-        Number(also.stock ?? 0),
+      stock: Number(also.stock ?? 0),
+      stockSource: also.stockEvidence?.status === "confirmed" ? "stock.txt" : null,
+      observedAtMs: Math.min(alsoIndex.source.stock.mtimeMs, alsoIndex.source.mtimeMs),
 
       costNet:
         Number(also.costNet ?? 0),

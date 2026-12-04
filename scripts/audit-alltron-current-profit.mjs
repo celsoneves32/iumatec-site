@@ -368,11 +368,26 @@ function extractArticleRow(rawRow) {
   };
 }
 
+function alltronFeedGeneration(xml) {
+  // Date comes from the XML header, not local file modification/upload time.
+  const header = /<message_header\b[^>]*>/i.exec(xml.slice(0, 4096))?.[0] || "";
+  const date = /\bgeneration_date="(\d{2})\.(\d{2})\.(\d{4})"/i.exec(header);
+  const time = /\bgeneration_time="(\d{2}):(\d{2}):(\d{2})"/i.exec(header);
+  if (!date || !time) return null;
+  const [whole, day, month, year] = date;
+  const t = new Date(Date.UTC(+year, +month - 1, +day, +time[1], +time[2], +time[3]));
+  if (t.getUTCFullYear() !== +year || t.getUTCMonth() !== +month - 1 ||
+      t.getUTCDate() !== +day) return null;
+  return t.toISOString();
+}
+
 function parseCombinedFeed(priceFilePath, articleFilePath) {
   const priceBuffer = fs.readFileSync(priceFilePath);
   const articleBuffer = fs.readFileSync(articleFilePath);
   const priceXml = decodeXml(priceBuffer);
   const articleXml = decodeXml(articleBuffer);
+  const priceGeneratedAt = alltronFeedGeneration(priceXml);
+  const articleGeneratedAt = alltronFeedGeneration(articleXml);
   const pricesByLitm = new Map();
   let duplicatePriceLitms = 0;
   const priceItemCount = eachXmlItem(priceXml, (rawRow) => {
@@ -408,6 +423,8 @@ function parseCombinedFeed(priceFilePath, articleFilePath) {
     },
     pricesByLitm,
     rows,
+    priceGeneratedAt,
+    articleGeneratedAt,
     duplicatePriceLitms,
   };
 }
@@ -991,9 +1008,14 @@ async function main() {
       const lastModified = LOCAL_PRICE_SOURCE
         ? fs.statSync(path.resolve(ROOT, LOCAL_PRICE_SOURCE)).mtime
         : null;
-      const priceFeedFresh = !lastModified ||
-        (exportAt.getTime() >= lastModified.getTime() &&
-         exportAt.getTime() - lastModified.getTime() <= 24 * 3600 * 1000);
+      const parsedPriceGeneration = feed.priceGeneratedAt ? Date.parse(feed.priceGeneratedAt) : NaN;
+      const parsedArticleGeneration = feed.articleGeneratedAt ? Date.parse(feed.articleGeneratedAt) : NaN;
+      const within24Hours = (ms) => Number.isFinite(ms) &&
+        exportAt.getTime() >= ms && exportAt.getTime() - ms <= 24 * 3600 * 1000;
+      // Both files must be generated recently; local mtime is NOT proof of fresh supplier data.
+      const priceFeedFresh = within24Hours(parsedPriceGeneration) &&
+        within24Hours(parsedArticleGeneration) &&
+        (!lastModified || within24Hours(lastModified.getTime()));
       for (const candidate of candidates) {
         const key = text(candidate.sku) + "|" + text(candidate.merchandiseId);
         const matches = rowsByVariantSku.get(key) || [];
@@ -1004,7 +1026,7 @@ async function main() {
         }
         const item = matches[0];
         if (!priceFeedFresh) {
-          blocked.push({ ...base, reason: "SUPPLIER_PRICE_FILE_OLDER_THAN_24H" });
+          blocked.push({ ...base, reason: "SUPPLIER_XML_GENERATION_STALE_OR_UNKNOWN" });
           continue;
         }
         if (item.matchMethod !== "catalog-key" || item.costSource !== "EXPR" ||
@@ -1022,10 +1044,12 @@ async function main() {
           ...base,
           purchaseCostNetCHF: item.purchaseNet,
           supplierVatRate: item.vatRate,
-          supplierVerifiedAt: exportAt.toISOString(),
+          supplierVerifiedAt: feed.priceGeneratedAt,
           sourceReference: "Alltron/" + alltronPriceFile + "#LITM=" + item.litm,
           sourceMethod: "EXPR",
           priceFeedLocalModifiedAt: lastModified?.toISOString() || null,
+          priceFeedGeneratedAt: feed.priceGeneratedAt,
+          articleFeedGeneratedAt: feed.articleGeneratedAt,
         });
       }
       // Never publish confidential supplier cost data or flag a discount approved.
@@ -1033,6 +1057,8 @@ async function main() {
       writeJson(CHRISTMAS_BLOCKED_FILE, {
         mode: "READ_ONLY_NO_PUBLISH",
         generatedAt: exportAt.toISOString(),
+        supplierPriceGeneratedAt: feed.priceGeneratedAt,
+        supplierArticleGeneratedAt: feed.articleGeneratedAt,
         exportedCosts: costs.length,
         blocked,
         reminder: "Verify EXPR semantics, current Shopify price, VAT, fees, shipping, price history and checkout before any offer."

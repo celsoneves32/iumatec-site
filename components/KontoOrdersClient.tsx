@@ -30,7 +30,7 @@ type Payment = {
 type Order = {
   id: string; name: string; processedAt: string;
   financialStatus?: string | null; fulfillmentStatus?: string | null;
-  statusPageUrl?: string | null; subtotal?: Money; totalPrice: Money;
+  statusPageUrl?: string | null; subtotal?: Money; totalPrice: Money; invoiceAvailable?: boolean;
   totalShipping?: Money; totalTax?: Money; totalRefunded?: Money;
   shippingLine?: { title?: string | null } | null;
   shippingAddress?: Address; billingAddress?: Address;
@@ -274,11 +274,14 @@ export default function KontoOrdersClient() {
               <p className="mb-4 text-sm leading-6 text-neutral-600">Bestellbestätigung, Rechnungsanfragen sowie Rückgabe- und Garantiefragen.</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 {orderUrl && <a href={orderUrl} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between gap-2 rounded-xl border border-neutral-200 p-4 text-sm font-bold hover:border-red-300"><span>Bestellstatus öffnen</span><ArrowRight size={16}/></a>}
-                <a href={`mailto:support@iumatec.ch?subject=${subject}`} className="flex items-center justify-between gap-2 rounded-xl border border-neutral-200 p-4 text-sm font-bold hover:border-red-300"><span>Rechnung / Beleg anfragen</span><ArrowRight size={16}/></a>
+                {order.invoiceAvailable ? (
+                  <a href={`${orderEndpoint}?invoice=1&id=${encodeURIComponent(order.id)}`} className="flex items-center justify-between gap-2 rounded-xl border border-neutral-200 p-4 text-sm font-bold hover:border-red-300"><span>Rechnung als PDF herunterladen</span><ArrowRight size={16}/></a>
+                ) : (
+                  <a href={`mailto:support@iumatec.ch?subject=${subject}`} className="flex items-center justify-between gap-2 rounded-xl border border-neutral-200 p-4 text-sm font-bold hover:border-red-300"><span>Rechnung / Beleg anfragen</span><ArrowRight size={16}/></a>
+                )}
                 <Link href="/retouren" className="flex items-center justify-between gap-2 rounded-xl border border-neutral-200 p-4 text-sm font-bold hover:border-red-300"><span>Retouren & Garantie</span><ArrowRight size={16}/></Link>
                 <Link href="/kontakt" className="flex items-center justify-between gap-2 rounded-xl border border-neutral-200 p-4 text-sm font-bold hover:border-red-300"><span>Problem melden</span><ArrowRight size={16}/></Link>
               </div>
-              <p className="mt-3 text-xs text-neutral-500">PDF-Rechnungen werden hier erst als direkter Download angeboten, wenn ein verifiziertes Rechnungssystem angebunden ist.</p>
             </Section>
           </div>
           <div className="space-y-5">
