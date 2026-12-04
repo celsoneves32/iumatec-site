@@ -77,12 +77,14 @@ for (const p of master) {
   if (p.packUnitReviewRequired===true) {reject("pack-unit-manual-review");continue;}
   const title=txt(p.fullTitle || p.title || p.name);
   const description=txt(p.description || p.description2 || p.longDescription);
-  const category=txt(p.iumatecCategory || p.category || p.rawCategory?.name);
+  const category=txt(p.iumatecCategory?.main || (typeof p.iumatecCategory==="string" ? p.iumatecCategory : "") || p.category?.main || (typeof p.category==="string" ? p.category : "") || p.rawCategory?.cat1);
+  const subcategory=txt(p.iumatecCategory?.sub || p.category?.sub || p.subcategory || p.rawCategory?.cat2);
+  const categoryText=(category+" "+subcategory).trim();
   const skuPrefix=i.sku.split(" ")[0];
-  const coreCategory=/(computer|pc|komponent|peripher|netzwerk|network|mobile|office|business|datenspeicher|storage|smart home|gaming)/i.test(category);
+  const coreCategory=/(computer|pc|komponent|peripher|netzwerk|network|mobile|office|business|datenspeicher|storage|smart home|gaming)/i.test(categoryText);
   const coreSku=/^(PC|NO|MON|NWSW|NW|SW|GR|SSD|HD|RAM|CPU|MB|TA|TKM|IPAD|TC|LED|SO|KAS|KA|SMA|BU|USB|NET)/.test(skuPrefix);
   if (!coreCategory && !coreSku) {reject("outside-core-technology");continue;}
-  if (/(lebensmittel|food|nahrung|alkohol|tabak|tobacco|waffe|weapon|chemical|gift card|gutschein)/i.test(title+" "+category)) {reject("restricted-or-out-of-scope");continue;}
+  if (/(lebensmittel|food|nahrung|alkohol|tabak|tobacco|waffe|weapon|chemical|gift card|gutschein)/i.test(title+" "+categoryText)) {reject("restricted-or-out-of-scope");continue;}
   if (!title || !description || !/^https?:\/\/\S+/.test(txt(p.image || p.images?.[0]))) {reject("content-incomplete");continue;}
   const stock=money(p.stockQty ?? p.stock);
   if (!Number.isInteger(stock) || stock<3) {reject("stock-below-3");continue;}
@@ -92,16 +94,23 @@ for (const p of master) {
   if (!(price>0 && minimum>0 && price+0.001>=minimum && costNet>0) ||
       !(vatRate>=0.02 && vatRate<=0.25)) {reject("price-cost-vat-incomplete");continue;}
   if (price > costNet * 8) {reject("cost-price-outlier");continue;}
+  const costGross=money(p.purchaseCostInclVat);
+  if (!(costGross > 0) || Math.abs(costGross - costNet*(1+vatRate)) > Math.max(0.10,costGross*0.04)) {
+    reject("supplier-cost-vat-inconsistent");continue;
+  }
+  // This is a conservative estimate, not the actual carrier charge.
+  // Shipping and dimensions must still be verified before any draft.
   const netSales=price/(1+vatRate);
   const reserve=5.90, fee=price*0.02+0.30;
   const profit=netSales-costNet-reserve-fee;
   const margin=netSales>0?profit/netSales:0;
   if (profit<2 || margin<0.10) {reject("independent-conservative-margin-check");continue;}
+  if (!category || category==="[object Object]") {reject("category-unresolved");continue;}
   // Images are not downloaded here; image/license accuracy remains unverified.
   const selected={
     litm:txt(p.litm||p.alltronSku),
     sku:i.sku,ean:i.ean,title:title.slice(0,160),
-    category,stockSnapshot:stock,sellingPriceChf:price,
+    category,subcategory,stockSnapshot:stock,sellingPriceChf:price,
     purchaseCostNetSnapshotChf:costNet,minimumSafePriceChf:minimum,
     estimatedNetProfitChf:Number(profit.toFixed(2)),
     estimatedNetMarginPct:Number((margin*100).toFixed(2)),
@@ -113,12 +122,39 @@ for (const p of master) {
       "Search Shopify by SKU/EAN/title again immediately before draft creation"],
     approvalStatus:"REVIEW_ONLY_NOT_APPROVED",
   };
-  const quality=(Math.min(stock,30)*2)+Math.min(profit,50)*0.5+
-    Math.min(description.length,700)/100;
-  shortlist.push({ ...selected,reviewScore:Number(quality.toFixed(2)) });
+  const family=(()=>{
+    const t=(title+" "+categoryText).toLowerCase();
+    if (/monitor|bildschirm|display/.test(t) || i.sku.startsWith("MON ")) return "Monitores";
+    if (/notebook|laptop|thinkpad|macbook|aspire|yoga slim|vivobook|zenbook/.test(t) || i.sku.startsWith("NO ")) return "Portateis";
+    if (/ipad|tablet|surface pro/.test(t) || i.sku.startsWith("IPAD ") || i.sku.startsWith("TC ")) return "Tablets";
+    if (/ssd|speicher|harddisk|festplatte|storage|memory|ram/.test(t)) return "Armazenamento";
+    if (/router|switch|wlan|wifi|netzwerk|network|access point/.test(t) || i.sku.startsWith("NW")) return "Rede";
+    if (/tastatur|maus|keyboard|mouse|dock|usb|adapter|kabel|headset|webcam/.test(t) || /^(TA|KA|TKM|USB) /.test(i.sku)) return "Perifericos";
+    if (/aktenvernichter|drucker|scanner|office|buero/.test(t) || i.sku.startsWith("BU ")) return "Escritorio";
+    if (/grafikkarte|gpu|geforce|rtx|mainboard|cpu|prozessor/.test(t) || i.sku.startsWith("GR ")) return "Componentes";
+    if (/desktop|imac|all-in-one|omnistudio|prodesk/.test(t) || i.sku.startsWith("PC ")) return "Desktops";
+    return "Outros";
+  })();
+  const brand=txt(p.brand || title.split(/\s+/)[0]).toUpperCase();
+  // Prefer profitable items with some headroom above 10% margin.
+  // Stock never dominates the score; high-priced products get no automatic bonus.
+  const quality=margin*100*2 + Math.min(stock,20)*0.35 +
+    Math.min(profit,60)*0.10 + Math.min(description.length,300)/100 -
+    Math.max(0,(price-1500)/1000);
+  shortlist.push({ ...selected,family,brand,reviewScore:Number(quality.toFixed(2)) });
 }
 shortlist.sort((a,b)=>b.reviewScore-a.reviewScore || b.stockSnapshot-a.stockSnapshot ||
   a.sku.localeCompare(b.sku));
+const selectedTop=[];
+const familyCount=new Map(),brandCount=new Map();
+for (const item of shortlist) {
+  if (selectedTop.length>=20) break;
+  if ((familyCount.get(item.family)||0)>=4) continue;
+  if ((brandCount.get(item.brand)||0)>=4) continue;
+  selectedTop.push(item);
+  familyCount.set(item.family,(familyCount.get(item.family)||0)+1);
+  brandCount.set(item.brand,(brandCount.get(item.brand)||0)+1);
+}
 const report={
   createdAt:new Date().toISOString(),
   mode:"OFFLINE_READ_ONLY",
@@ -128,7 +164,8 @@ const report={
   financialAssumptions:{vat:"product vat or 8.1% fallback",paymentPercent:2,paymentFixedChf:0.30,shippingReserveChf:5.90,netMarginMinimumPercent:10,netProfitMinimumChf:2},
   consideredAfterStrictFilters:shortlist.length,
   rejectedReasons:exclusions,
-  top20:shortlist.slice(0,20),
+  diversification:{maxPerFamily:4,maxPerBrand:4,selectedByFamily:Object.fromEntries(familyCount)},
+  top20:selectedTop,
   approvedForPublication:0,
   authorizedShopifyWrites:false,
   note:"These products are NOT confirmed new or sellable. Supplier and Shopify identity must be rechecked immediately before any controlled draft operation.",
