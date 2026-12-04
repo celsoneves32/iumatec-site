@@ -77,7 +77,7 @@ for (const p of master) {
   if (p.packUnitReviewRequired===true) {reject("pack-unit-manual-review");continue;}
   const title=txt(p.fullTitle || p.title || p.name);
   const description=txt(p.description || p.description2 || p.longDescription);
-  const category=txt(p.iumatecCategory?.main || p.category?.main || p.category || p.rawCategory?.cat1);
+  const category=txt(p.iumatecCategory?.main || (typeof p.iumatecCategory==="string" ? p.iumatecCategory : "") || p.category?.main || (typeof p.category==="string" ? p.category : "") || p.rawCategory?.cat1);
   const subcategory=txt(p.iumatecCategory?.sub || p.category?.sub || p.subcategory || p.rawCategory?.cat2);
   const categoryText=(category+" "+subcategory).trim();
   const skuPrefix=i.sku.split(" ")[0];
