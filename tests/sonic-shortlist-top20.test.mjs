@@ -8,7 +8,7 @@ const script=path.resolve("scripts/sonic-shortlist-top20.mjs");
 const good=(sku,ean,litm)=>({
   sku,ean,litm,title:"Lenovo USB-C Computer Adapter",description:"Quality notebook USB-C adapter with cable",
   image:"https://example.test/adapter.jpg",stockQty:12,price:80,minimumSafePrice:70,
-  purchaseCostNet:35,vat:0.081,selectedSupplier:"alltron",selectedStockSupplier:"alltron",
+  purchaseCostNet:35,purchaseCostInclVat:37.835,vat:0.081,selectedSupplier:"alltron",selectedStockSupplier:"alltron",
   packUnitReviewRequired:false,iumatecCategory:"Computer",
 });
 function run(rows,map=[],extra={}){
@@ -59,4 +59,32 @@ test("does not select items lacking a confirmed Alltron supplier",()=>{
   const x=good("NO LE ADAPTER A","7610000000001","1234");x.selectedStockSupplier="also";
   const {report}=run([x],[{sku:"OTHER"}]);
   assert.equal(report.top20.length,0);
+});
+
+test("normalizes nested category objects into human-readable strings",()=>{
+  const x=good("NO LE ADAPTER A","7610000000001","1234");
+  x.iumatecCategory={main:"Computer",sub:"Zubehoer"};
+  const {r,report}=run([x],[{sku:"OTHER"}]);
+  assert.equal(r.status,0,r.stderr);
+  assert.equal(report.top20[0].category,"Computer");
+  assert.equal(report.top20[0].subcategory,"Zubehoer");
+  assert.notEqual(report.top20[0].category,"[object Object]");
+});
+test("blocks inconsistent gross/net supplier costs",()=>{
+  const x=good("NO LE ADAPTER A","7610000000001","1234");
+  x.purchaseCostInclVat=10;
+  const {report}=run([x],[{sku:"OTHER"}]);
+  assert.equal(report.top20.length,0);
+  assert.equal(report.rejectedReasons["supplier-cost-vat-inconsistent"],1);
+});
+test("limits top20 concentration per family and brand",()=>{
+  const rows=Array.from({length:14},(_,i)=>{
+    const x=good("NO LE ADAPTER "+i,String(7610000000000+i),"L"+i);
+    x.title="Lenovo ThinkPad notebook "+i;
+    return x;
+  });
+  const {r,report}=run(rows,[{sku:"OTHER"}]);
+  assert.equal(r.status,0,r.stderr);
+  assert.equal(report.top20.length,4);
+  assert.equal(report.diversification.selectedByFamily.Portateis,4);
 });
