@@ -370,9 +370,9 @@ function extractArticleRow(rawRow) {
 
 function alltronFeedGeneration(xml) {
   // Date comes from the XML header, not local file modification/upload time.
-  const header = /<message_header\\b[^>]*>/i.exec(xml.slice(0, 4096))?.[0] || "";
-  const date = /\\bgeneration_date="(\\d{2})\\.(\\d{2})\\.(\\d{4})"/i.exec(header);
-  const time = /\\bgeneration_time="(\\d{2}):(\\d{2}):(\\d{2})"/i.exec(header);
+  const header = /<message_header\b[^>]*>/i.exec(xml.slice(0, 4096))?.[0] || "";
+  const date = /\bgeneration_date="(\d{2})\.(\d{2})\.(\d{4})"/i.exec(header);
+  const time = /\bgeneration_time="(\d{2}):(\d{2}):(\d{2})"/i.exec(header);
   if (!date || !time) return null;
   const [whole, day, month, year] = date;
   const t = new Date(Date.UTC(+year, +month - 1, +day, +time[1], +time[2], +time[3]));
