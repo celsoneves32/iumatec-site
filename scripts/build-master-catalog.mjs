@@ -1,3 +1,4 @@
+import { commercialRules, protectedProductPrice, recentSupplierSnapshot } from "../lib/sonic/commercial.mjs";
 import { selectSupplier } from "../integrations/suppliers/supplier-selector.mjs";
 import { buildAlltronOffer } from "../integrations/suppliers/alltron-offer.mjs";
 import { buildAlsoOffer } from "../integrations/suppliers/also-offer.mjs";
@@ -35,12 +36,16 @@ const IMAGE_REPORT_FILE =
 const TRUSTED_IMAGE_SOURCE =
   "integrations/alltron/out/iumatec-tech-catalog.json";
 
-const MIN_NET_MARGIN = 0.10;
-const MIN_NET_PROFIT = 2.00;
-const PAYMENT_RATE = 0.02;
-const PAYMENT_FIXED = 0.30;
-const FREE_SHIPPING_FROM = 49;
-const SHIPPING_RESERVE = 5.90;
+const {
+  minimumMargin: MIN_NET_MARGIN,
+  minimumProfit: MIN_NET_PROFIT,
+  estimatedPaymentRate: PAYMENT_RATE,
+  estimatedPaymentFixed: PAYMENT_FIXED,
+  freeShippingFrom: FREE_SHIPPING_FROM,
+  alltronShipping,
+  alltronDirect,
+} = commercialRules;
+const SHIPPING_RESERVE = alltronShipping + alltronDirect;
 
 function readJson(relativePath) {
   const fullPath = path.join(process.cwd(), relativePath);
@@ -242,13 +247,7 @@ function getCostIncludingVat(product) {
   return expr > 0 ? expr * (1 + getVatRate(product)) : 0;
 }
 
-function roundRetailPrice(value) {
-  if (!(value > 0)) return 0;
-  // Arredonda apenas para o prÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â³ximo CHF 0,05, nunca para .90.
-  return Number((Math.ceil((value - 0.000001) * 20) / 20).toFixed(2));
-}
-
-function protectedSellingPrice(product) {
+function protectedSellingPrice(product, supplierShipping = SHIPPING_RESERVE) {
   const vatRate = getVatRate(product);
 
   // INPR = custo incluindo IVA
@@ -281,145 +280,20 @@ function protectedSellingPrice(product) {
     };
   }
 
-  // ==========================================================
-  // MARGEM LIQUIDA
-  //
-  // venda lÃƒÆ’Ã‚Â­quida = preÃƒÆ’Ã‚Â§o bruto / (1 + IVA)
-  //
-  // lucro =
-  // venda lÃƒÆ’Ã‚Â­quida
-  // - custo lÃƒÆ’Ã‚Â­quido produto
-  // - transporte fornecedor
-  // - fee percentual pagamento
-  // - fee fixo pagamento
-  //
-  // lucro / venda lÃƒÆ’Ã‚Â­quida >= 10%
-  // ==========================================================
-
-  const marginCoefficient =
-    ((1 - MIN_NET_MARGIN) / (1 + vatRate)) -
-    PAYMENT_RATE;
-
-  // ==========================================================
-  // LUCRO MINIMO ABSOLUTO
-  //
-  // lucro >= CHF 2.00
-  // ==========================================================
-
-  const profitCoefficient =
-    (1 / (1 + vatRate)) -
-    PAYMENT_RATE;
-
-  if (
-    !(marginCoefficient > 0) ||
-    !(profitCoefficient > 0)
-  ) {
-    return {
-      price: 0,
-      cost: Number(costGross.toFixed(2)),
-      costNet: Number(costNet.toFixed(2)),
-      vatRate,
-      recommended,
-      minimumSafe: 0,
-      status: "blocked-invalid-financial-coefficients",
-      shippingReserve: 0,
-    };
-  }
-
-  // ==========================================================
-  // PRIMEIRO CALCULO SEM TRANSPORTE
-  // ==========================================================
-
-  const baseWithoutShipping =
-    costNet + PAYMENT_FIXED;
-
-  const minimumByMarginWithoutShipping =
-    baseWithoutShipping / marginCoefficient;
-
-  const minimumByProfitWithoutShipping =
-    (baseWithoutShipping + MIN_NET_PROFIT) /
-    profitCoefficient;
-
-  const minimumWithoutShipping = Math.max(
-    minimumByMarginWithoutShipping,
-    minimumByProfitWithoutShipping,
-  );
-
-  const roundedMinimumWithoutShipping =
-    roundRetailPrice(minimumWithoutShipping);
-
-  // ==========================================================
-  // TRANSPORTE
-  //
-  // Se:
-  // - o preÃƒÆ’Ã‚Â§o atual jÃƒÆ’Ã‚Â¡ oferece envio grÃƒÆ’Ã‚Â¡tis
-  // OU
-  // - o prÃƒÆ’Ã‚Â³prio preÃƒÆ’Ã‚Â§o mÃƒÆ’Ã‚Â­nimo entra na zona de envio grÃƒÆ’Ã‚Â¡tis
-  //
-  // reservar CHF 5.90.
-  // ==========================================================
-
-  const currentTriggersFreeShipping =
-    currentPrice >= FREE_SHIPPING_FROM;
-
-  const minimumTriggersFreeShipping =
-    roundedMinimumWithoutShipping >=
-    FREE_SHIPPING_FROM;
-
-  const shippingReserve =
-    currentTriggersFreeShipping ||
-    minimumTriggersFreeShipping
-      ? SHIPPING_RESERVE
-      : 0;
-
-  // ==========================================================
-  // CALCULO FINAL
-  // ==========================================================
-
-  const baseCosts =
-    costNet +
-    shippingReserve +
-    PAYMENT_FIXED;
-
-  const minimumByMargin =
-    baseCosts / marginCoefficient;
-
-  const minimumByProfit =
-    (baseCosts + MIN_NET_PROFIT) /
-    profitCoefficient;
-
-  const minimumSafe = Math.max(
-    minimumByMargin,
-    minimumByProfit,
-  );
-
-  const roundedMinimumSafe =
-    roundRetailPrice(minimumSafe);
-
-  const currentPriceSafe =
-    currentPrice > 0 &&
-    currentPrice + 0.000001 >=
-      roundedMinimumSafe;
-
-  const price = currentPriceSafe
-    ? currentPrice
-    : roundedMinimumSafe;
-
+  const result = protectedProductPrice({
+    currentPrice,
+    costNet: process.env.IUMATEC_PRICING_RECOVERABLE_VAT === "true" ? costNet : costGross,
+    vatRate,
+    supplierShipping,
+  });
   return {
-    price,
+    ...result,
     cost: Number(costGross.toFixed(2)),
     costNet: Number(costNet.toFixed(2)),
     vatRate: Number(vatRate.toFixed(4)),
     recommended,
-    minimumByMargin:
-      Number(minimumByMargin.toFixed(2)),
-    minimumByProfit:
-      Number(minimumByProfit.toFixed(2)),
-    minimumSafe: roundedMinimumSafe,
-    status: currentPriceSafe
-      ? "current-price-safe"
-      : "raised-to-protected-minimum",
-    shippingReserve,
+    minimumByMargin: Number(result.minimumByMargin.toFixed(2)),
+    minimumByProfit: Number(result.minimumByProfit.toFixed(2)),
   };
 }
 
@@ -1014,7 +888,13 @@ const masterCatalog = products
       productMpn
         ? alsoOverlayByMpn.get(productMpn)
         : null;
-    if (alsoMapping) {
+    const alsoShipping = alsoMapping?.also?.shippingCostGross;
+    if (alsoMapping?.also?.shippingQuoteReference &&
+        typeof alsoShipping === "number" && Number.isFinite(alsoShipping) && alsoShipping >= 0 &&
+        text(alsoMapping.also.ean) && text(alsoMapping.also.ean) === text(product.ean) &&
+        alsoMapping.also.packagingVerified === true &&
+        alsoMapping.also.available === true && alsoMapping.also.stockSource === "stock.txt" &&
+        recentSupplierSnapshot(alsoMapping.also.observedAtMs)) {
       supplierOffers.push(
         buildAlsoOffer(
           alsoMapping.also,
@@ -1051,7 +931,7 @@ const masterCatalog = products
         : product;
 
     let protectedPrice =
-      protectedSellingPrice(productForPricing);
+      protectedSellingPrice(productForPricing, supplierOwnsPricing ? alsoShipping : SHIPPING_RESERVE);
 
     const oldPrice = getPrice(product);
     const packSuspicion = detectPackUnitSuspicion(
@@ -1112,6 +992,7 @@ const masterCatalog = products
         supplierSelection.selectionReason || null,
       alsoProductId:
         alsoMapping?.also?.productId ?? null,
+      alsoStockObservedAtMs: supplierOwnsPricing ? alsoMapping.also.observedAtMs : null,
 
       stockQty: supplierSelection.selectedStock,
       stock: supplierSelection.selectedStock,
@@ -1124,7 +1005,7 @@ const masterCatalog = products
       minimumSafePrice: protectedPrice.minimumSafe || 0,
       priceSafetyStatus: protectedPrice.status,
       priceRule:
-        "keep-current-if-safe-otherwise-net-cost+vat+payment+shipping+10%-margin+CHF2-profit",
+        "keep-current-if-safe-otherwise-cost-vat-payment-and-shipping-10%-margin-CHF2-profit",
       packUnitReviewRequired: Boolean(packSuspicion),
     };
   })
@@ -1341,6 +1222,8 @@ fs.writeFileSync(
         paymentFixed: PAYMENT_FIXED,
         freeShippingFrom: FREE_SHIPPING_FROM,
         shippingReserve: SHIPPING_RESERVE,
+        customerShipping: commercialRules.customerShipping,
+        recoverablePurchaseVat: process.env.IUMATEC_PRICING_RECOVERABLE_VAT === "true",
         exprFallbackVatRate: 0.081,
         rounding: "up-to-next-CHF-0.05",
         recommendedPricePolicy:

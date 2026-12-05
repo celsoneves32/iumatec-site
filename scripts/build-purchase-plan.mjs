@@ -1,4 +1,5 @@
-﻿import fs from "node:fs";
+import { estimatePurchase } from "../lib/sonic/purchase-economics.mjs";
+import fs from "node:fs";
 import path from "node:path";
 
 const ROOT = process.cwd();
@@ -92,6 +93,16 @@ const purchaseOrders = [];
 const blocked = [];
 
 for (const order of readyOrders) {
+  if (order.financialStatus !== "PAID" || order.fulfillmentStatus !== "UNFULFILLED" ||
+      order.destination?.country !== "CH" || !order.destination.zip || !order.destination.city) {
+    blocked.push({
+      shopifyOrderId: text(order?.id),
+      shopifyOrderName: text(order?.name),
+      reason: "order-status-or-shipping-destination-requires-review",
+    });
+    continue;
+  }
+
   const items = Array.isArray(order?.items)
     ? order.items
     : [];
@@ -111,6 +122,11 @@ for (const order of readyOrders) {
    * um pedido READY só pode entrar no plano se
    * TODOS os artigos continuarem válidos.
    */
+  const requested = new Map();
+  for (const item of items) {
+    const key = text(item?.supplier?.selected).toLowerCase() + ":" + text(item?.supplier?.supplierSku);
+    requested.set(key, (requested.get(key) || 0) + number(item?.quantity));
+  }
   const invalidItems = items.filter((item) => {
     const supplier =
       text(item?.supplier?.selected).toLowerCase();
@@ -124,13 +140,18 @@ for (const order of readyOrders) {
     return (
       item?.matched !== true ||
       item?.ambiguous === true ||
-      !supplier ||
+      !["alltron", "also"].includes(supplier) ||
+      !text(item?.supplier?.supplierSku) ||
+      !text(item?.lineItemId) ||
+      !Number.isInteger(item.quantity) ||
       quantity <= 0 ||
+      number(item?.supplier?.stock) < requested.get(supplier + ":" + text(item?.supplier?.supplierSku)) ||
+      number(item?.supplier?.costGross) <= 0 ||
       number(item?.supplier?.costNet) <= 0
     );
   });
 
-  if (invalidItems.length) {
+  if (invalidItems.length || new Set(items.map(item => item.lineItemId)).size !== items.length) {
     blocked.push({
       shopifyOrderId: text(order?.id),
       shopifyOrderName: text(order?.name),
@@ -174,6 +195,7 @@ for (const order of readyOrders) {
     supplierGroups.get(supplier).push(item);
   }
 
+  const orderPurchases = [];
   for (const [supplier, supplierItems] of supplierGroups) {
     const normalizedItems =
       supplierItems.map((item) => {
@@ -244,6 +266,7 @@ for (const order of readyOrders) {
             ),
 
           directShip,
+          standardShipping: item.standardShipping === true,
 
           selectionReason:
             text(item?.supplier?.reason),
@@ -264,7 +287,7 @@ for (const order of readyOrders) {
      * que o PO fique READY_FOR_PURCHASE.
      */
     const destinationAvailable =
-      Boolean(order?.destination);
+      order?.destination?.country === "CH" && Boolean(order.destination.zip && order.destination.city);
 
     const purchaseStatus =
       directShip && !destinationAvailable
@@ -289,7 +312,7 @@ for (const order of readyOrders) {
         ),
       );
 
-    purchaseOrders.push({
+    orderPurchases.push({
       purchaseOrderRef:
         `IUMATEC-${safeRef(order?.name)}-${supplier.toUpperCase()}`,
 
@@ -329,6 +352,7 @@ for (const order of readyOrders) {
 
         total:
           order?.total ?? null,
+        finance: order.finance ?? null,
 
         destination:
           order?.destination ?? null,
@@ -348,6 +372,17 @@ for (const order of readyOrders) {
       items:
         normalizedItems,
     });
+  }
+
+  const marginGuard = estimatePurchase(order, orderPurchases);
+  const allReady = orderPurchases.every(purchase => purchase.status === "READY_FOR_PURCHASE");
+  for (const purchase of orderPurchases) {
+    purchase.marginGuard = marginGuard;
+    if (purchase.status === "READY_FOR_PURCHASE") {
+      if (!allReady) purchase.status = "BLOCKED_OTHER_SUPPLIER";
+      else if (marginGuard.status !== "PASS") purchase.status = "BLOCKED_MARGIN_GUARD";
+    }
+    purchaseOrders.push(purchase);
   }
 }
 
@@ -501,7 +536,7 @@ fs.writeFileSync(
     null,
     2,
   ),
-  "utf8",
+  { encoding: "utf8", mode: 0o600 },
 );
 
 console.log(

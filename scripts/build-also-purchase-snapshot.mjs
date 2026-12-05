@@ -63,9 +63,10 @@ function clean(value) {
 }
 
 function parseStock(value) {
-  const parsed = Number.parseInt(clean(value), 10);
+  const text = clean(value);
+  const parsed = Number(text);
 
-  if (!Number.isFinite(parsed) || parsed < 0) {
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(parsed) || parsed < 0) {
     return null;
   }
 
@@ -82,14 +83,81 @@ function parseMoney(value) {
   return Math.round(parsed * 100) / 100;
 }
 
+// Official stock is authoritative; the pricelist quantity is retained only
+// for comparison. Never replace an explicit zero with a pricelist quantity.
+const STOCK_POLICY = "official-stock-by-product-id";
+const STOCK_COLUMNS = [
+  "ProductID", "AvailableQuantity", "AvailableNextDate",
+  "AvailableNextQuantity", "AvailabilityDate", "AvailabilityTime",
+];
+
+async function readOfficialStock(file) {
+  const byId = new Map();
+  const dateCounts = {};
+  const timeCounts = {};
+  let headerSeen = false;
+  let lineNumber = 0;
+  const lines = readline.createInterface({
+    input: fs.createReadStream(file, { encoding: "utf8" }),
+    crlfDelay: Infinity,
+  });
+
+  for await (const raw of lines) {
+    lineNumber++;
+    const line = raw.replace(/^\uFEFF/, "");
+    if (!line.trim()) continue;
+    const columns = line.split("\t").map(clean);
+    if (!headerSeen) {
+      if (columns.length !== STOCK_COLUMNS.length ||
+          columns.some((value, i) => value !== STOCK_COLUMNS[i])) {
+        throw new Error("ALSO stock.txt: unsupported header.");
+      }
+      headerSeen = true;
+      continue;
+    }
+
+    const [productId, quantity, nextDate, nextQuantity, date, time] = columns;
+    const stock = parseStock(quantity);
+    const availableNextQuantity = parseStock(nextQuantity);
+    if (columns.length !== STOCK_COLUMNS.length || !/^\d+$/.test(productId) ||
+        stock === null || availableNextQuantity === null ||
+        !/^\d{8}$/.test(date) || !/^(?:[01]\d|2[0-3])[0-5]\d[0-5]\d$/.test(time)) {
+      throw new Error(`ALSO stock.txt: invalid row ${lineNumber}.`);
+    }
+    if (byId.has(productId)) {
+      throw new Error(`ALSO stock.txt: duplicate ProductID ${productId}.`);
+    }
+    byId.set(productId, {
+      stock,
+      availableNextDate: nextDate || null,
+      availableNextQuantity,
+      availabilityDate: date,
+      availabilityTime: time,
+    });
+    dateCounts[date] = (dateCounts[date] || 0) + 1;
+    timeCounts[time] = (timeCounts[time] || 0) + 1;
+  }
+  if (!headerSeen || byId.size === 0) {
+    throw new Error("ALSO stock.txt: empty stock feed.");
+  }
+  return { byId, dateCounts, timeCounts };
+}
+
 const inputFile = findPricelist();
 const stat = fs.statSync(inputFile);
+const stockFile = process.env.ALSO_STOCK_FILE
+  ? path.resolve(process.env.ALSO_STOCK_FILE)
+  : path.join(ROOT, "integrations", "also", "raw", "stock-current", "stock.txt");
+const stockStat = fs.statSync(stockFile);
+const officialStock = await readOfficialStock(stockFile);
+let missingOfficialStock = 0;
+let quantityDifferences = 0;
 
 fs.mkdirSync(OUT_DIR, {
   recursive: true,
 });
 
-const byProductId = {};
+const byProductId = Object.create(null);
 const duplicateProductIds = [];
 const missingMpnProductIds = [];
 
@@ -132,12 +200,12 @@ for await (const rawLine of rl) {
   const manufacturerPartNumber =
     clean(columns[1]);
 
-  const stock = parseStock(columns[2]);
+  const priceListStock = parseStock(columns[2]);
   const costNet = parseMoney(columns[3]);
 
   if (
     !productId ||
-    stock === null ||
+    priceListStock === null ||
     costNet === null
   ) {
     invalidRows++;
@@ -154,7 +222,13 @@ for await (const rawLine of rl) {
     missingMpnProductIds.push(productId);
   }
 
+  const stockRecord = officialStock.byId.get(productId);
+  const stock = stockRecord?.stock ?? 0;
+  if (!stockRecord) missingOfficialStock++;
+  else if (stock !== priceListStock) quantityDifferences++;
+
   const isAvailable =
+    Boolean(stockRecord) &&
     stock > 0 &&
     costNet > 0;
 
@@ -169,6 +243,16 @@ for await (const rawLine of rl) {
     manufacturerPartNumber:
       manufacturerPartNumber || null,
     stock,
+    priceListStock,
+    stockEvidence: {
+      status: stockRecord ? "confirmed" : "missing-product-id",
+      source: "stock.txt",
+      availabilityDate: stockRecord?.availabilityDate ?? null,
+      availabilityTime: stockRecord?.availabilityTime ?? null,
+      timezone: null,
+      availableNextDate: stockRecord?.availableNextDate ?? null,
+      availableNextQuantity: stockRecord?.availableNextQuantity ?? null,
+    },
     costNet,
     available: isAvailable,
   };
@@ -177,7 +261,8 @@ for await (const rawLine of rl) {
 }
 
 const snapshot = {
-  schemaVersion: 1,
+  schemaVersion: 2,
+  stockPolicy: STOCK_POLICY,
 
   generatedAt:
     new Date().toISOString(),
@@ -188,6 +273,15 @@ const snapshot = {
     file: path.relative(ROOT, inputFile),
     size: stat.size,
     mtimeMs: stat.mtimeMs,
+    stock: {
+      file: path.relative(ROOT, stockFile),
+      size: stockStat.size,
+      mtimeMs: stockStat.mtimeMs,
+      rows: officialStock.byId.size,
+      dateCounts: officialStock.dateCounts,
+      timeCounts: officialStock.timeCounts,
+      timezone: null,
+    },
   },
 
   summary: {
@@ -199,6 +293,10 @@ const snapshot = {
     missingMpn,
     duplicateProductIds:
       duplicateProductIds.length,
+    missingOfficialStock,
+    quantityDifferences,
+    stockIdsWithoutPrice: [...officialStock.byId.keys()]
+      .filter((id) => !Object.hasOwn(byProductId, id)).length,
   },
 
   missingMpnProductIds,

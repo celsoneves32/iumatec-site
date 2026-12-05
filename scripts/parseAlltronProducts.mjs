@@ -61,7 +61,7 @@ const energyAuditFile = path.join(OUTPUT_DIR, "iumatec-energy-association-audit.
 const parser = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: "@_",
-  parseTagValue: true,
+  parseTagValue: false,
   trimValues: true,
 });
 

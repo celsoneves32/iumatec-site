@@ -32,7 +32,11 @@ const snapshot = JSON.parse(
   fs.readFileSync(INPUT_FILE, "utf8"),
 );
 
-const candidates = {};
+if (snapshot.stockPolicy !== "official-stock-by-product-id" || !snapshot.source?.stock) {
+  throw new Error("ALSO snapshot must be rebuilt with the official stock.txt feed.");
+}
+
+const candidates = Object.create(null);
 
 for (const product of Object.values(
   snapshot.byProductId ?? {},
@@ -54,13 +58,15 @@ for (const product of Object.values(
     manufacturerPartNumber:
       product.manufacturerPartNumber,
     stock: product.stock,
+    priceListStock: product.priceListStock,
+    stockEvidence: product.stockEvidence,
     costNet: product.costNet,
     available: product.available,
   });
 }
 
-const byMpn = {};
-const ambiguousMpns = {};
+const byMpn = Object.create(null);
+const ambiguousMpns = Object.create(null);
 
 for (const [mpn, products] of Object.entries(
   candidates,
@@ -73,7 +79,10 @@ for (const [mpn, products] of Object.entries(
 }
 
 const output = {
-  schemaVersion: 1,
+  schemaVersion: 2,
+  stockPolicy: snapshot.stockPolicy,
+  sourceGeneratedAt: snapshot.generatedAt,
+  source: snapshot.source,
   generatedAt: new Date().toISOString(),
   supplier: "also",
 

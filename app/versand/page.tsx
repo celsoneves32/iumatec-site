@@ -1,3 +1,5 @@
+import { commercialRules } from "@/lib/sonic/commercial.mjs";
+
 export const metadata = {
   title: "Versand & Lieferung | IUMATEC Schweiz",
   description:
@@ -28,8 +30,8 @@ export default function VersandPage() {
 
       <h2 className="text-xl font-semibold mt-6 mb-2 text-neutral-950">3. Versandkosten</h2>
       <p className="text-neutral-700 mb-4">
-        Der Standardversand kostet CHF 9.90. Ab einem Bestellwert von CHF 99.–
-        ist der Standardversand kostenlos. Für Sperrgut, besonders schwere oder
+        Der Standardversand kostet CHF {commercialRules.customerShipping.toFixed(2)}.
+        Ab einem Bestellwert von CHF {commercialRules.freeShippingFrom}.– ist der Standardversand kostenlos. Für Sperrgut, besonders schwere oder
         voluminöse Artikel sowie Speditionslieferungen gilt ein Versandtarif von
         CHF 59.–, sofern im Checkout nichts anderes angegeben ist. Die für deine
         Bestellung geltenden Versandkosten werden vor Abschluss der Bestellung
