@@ -39,7 +39,8 @@ const MIN_NET_MARGIN = 0.10;
 const MIN_NET_PROFIT = 2.00;
 const PAYMENT_RATE = 0.02;
 const PAYMENT_FIXED = 0.30;
-const FREE_SHIPPING_FROM = 49;
+// Published standard checkout rule: free shipping from CHF 99 (verify Shopify configuration).
+const FREE_SHIPPING_FROM = 99;
 const SHIPPING_RESERVE = 5.90;
 
 function readJson(relativePath) {

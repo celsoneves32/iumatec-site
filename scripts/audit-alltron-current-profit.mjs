@@ -56,7 +56,7 @@ const CUSTOMER_SHIPPING_GROSS = finite(
 );
 const FREE_SHIPPING_FROM = finite(
   process.env.AUDIT_FREE_SHIPPING_FROM,
-  49,
+  99,
 );
 const MIN_MARGIN_RATE = finite(process.env.AUDIT_MIN_MARGIN_RATE, 0.1);
 const TARGET_MARGIN_RATE = finite(process.env.AUDIT_TARGET_MARGIN_RATE, 0.15);
