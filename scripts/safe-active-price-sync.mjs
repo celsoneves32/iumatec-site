@@ -763,7 +763,9 @@ async function updateShopifyPrice(
 
   assertPriceWriteEvidence(row?.id, target, row?.sku);
 
-
+  const data =
+    await shopifyGraphql(
+      UPDATE_MUTATION,
       {
         productId:
           row.product.id,
