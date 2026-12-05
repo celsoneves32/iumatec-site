@@ -1,5 +1,7 @@
+import { assertPriceWriteEvidence, assertPriceWriteRunEnabled } from "./sonic-price-write-evidence.mjs";
 import dotenv from "dotenv";
 dotenv.config({ path: ".env.local" });
+assertPriceWriteRunEnabled();
 
 import fs from "fs";
 import path from "path";
@@ -49,7 +51,8 @@ function variantGid(product) {
   return `gid://shopify/ProductVariant/${String(id).replace(/[^\d]/g, "")}`;
 }
 
-async function updatePrice(productId, variantId, price) {
+async function updatePrice(productId, variantId, price, sku) {
+  assertPriceWriteEvidence(variantId, Number(price), sku);
   const mutation = `
     mutation UpdateVariant($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
       productVariantsBulkUpdate(productId: $productId, variants: $variants) {
@@ -131,7 +134,7 @@ async function run() {
         continue;
       }
 
-      await updatePrice(variant.product.id, item.variantId, newPrice);
+      await updatePrice(variant.product.id, item.variantId, newPrice, item.sku);
 
       console.log(`${item.sku || ""} | ${item.title}`);
       console.log(`- Shopify: ${oldPrice} -> ${newPrice}`);

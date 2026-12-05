@@ -1,0 +1,31 @@
+name: SONIC direct price write evidence safety
+on:
+  pull_request:
+    branches: [iumatec-v2]
+    paths:
+      - "scripts/sonic-price-write-evidence.mjs"
+      - "scripts/safe-active-price-sync.mjs"
+      - "scripts/reconcile-shopify-prices-from-supabase.mjs"
+      - "scripts/fix-shopify-prices-by-merchandise-id.mjs"
+      - "tests/sonic-price-write-evidence.test.mjs"
+      - ".github/workflows/sonic-price-write-evidence.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  price-write-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - run: |
+          node --check scripts/sonic-price-write-evidence.mjs
+          node --check scripts/safe-active-price-sync.mjs
+          node --check scripts/reconcile-shopify-prices-from-supabase.mjs
+          node --check scripts/fix-shopify-prices-by-merchandise-id.mjs
+      - run: node --test tests/sonic-price-write-evidence.test.mjs

@@ -1,9 +1,11 @@
+import { assertPriceWriteEvidence, assertPriceWriteRunEnabled } from "./sonic-price-write-evidence.mjs";
 import fs from "node:fs";
 import path from "node:path";
 
 const ROOT = process.cwd();
 const ARGS = process.argv.slice(2);
 const APPLY = ARGS.includes("--apply");
+if (APPLY) assertPriceWriteRunEnabled();
 const ONLY_LAST_ACTIVATION = ARGS.includes("--only-last-activation");
 const HELP = ARGS.includes("--help") || ARGS.includes("-h");
 const PAGE_SIZE = 1000;
@@ -314,6 +316,7 @@ const UPDATE_PRICE_MUTATION = `
 `;
 
 async function updateVariantPrice(row) {
+  assertPriceWriteEvidence(row.variantId, row.supabasePrice, row.sku);
   const data = await shopifyGraphql(UPDATE_PRICE_MUTATION, {
     productId: row.productId,
     variants: [{ id: row.variantId, price: row.supabasePrice.toFixed(2) }],
