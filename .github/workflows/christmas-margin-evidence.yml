@@ -1,0 +1,26 @@
+name: Christmas margin evidence guard
+on:
+  pull_request:
+    branches: [iumatec-v2]
+    paths:
+      - "lib/christmasDealSafety.ts"
+      - "lib/weihnachtenPromotionGuard.ts"
+      - "tests/christmas-margin-evidence.test.ts"
+      - ".github/workflows/christmas-margin-evidence.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  guard-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npx tsx --test tests/christmas-margin-evidence.test.ts
