@@ -17,6 +17,24 @@ const fresh = (v, now) => {
 };
 const ref = (v) => typeof v === "string" && v.trim().length >= 8 && v.length <= 256;
 
+export function assertPriceWriteRunEnabled(options = {}) {
+  const env = options.env ?? process.env;
+  const now = options.now ?? Date.now();
+  if (env.IUMATEC_PRICE_WRITES_ENABLED !== "SIM") {
+    throw new Error("IUMATEC PRICE SAFETY: price writes disabled; read-only audit is allowed");
+  }
+  const filepath = String(env.IUMATEC_PRIVATE_PRICE_APPROVAL_FILE || "").trim();
+  if (!filepath || !path.isAbsolute(filepath) || !fs.existsSync(filepath)) {
+    throw new Error("IUMATEC PRICE SAFETY: private absolute approval file required");
+  }
+  const parsed = JSON.parse(fs.readFileSync(filepath, "utf8"));
+  if (parsed?.mode !== "MANUAL_VERIFIED_PRICE_WRITES" || !Array.isArray(parsed.approvals) ||
+    !fresh(parsed.verifiedAt, now)) {
+    throw new Error("IUMATEC PRICE SAFETY: invalid or stale private manifest");
+  }
+  return true;
+}
+
 export function assertPriceWriteEvidence(variantId, price, sku, options = {}) {
   const env = options.env ?? process.env;
   const now = options.now ?? Date.now();
