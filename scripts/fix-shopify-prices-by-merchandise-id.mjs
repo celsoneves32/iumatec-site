@@ -1,6 +1,7 @@
-import { assertPriceWriteEvidence } from "./sonic-price-write-evidence.mjs";
+import { assertPriceWriteEvidence, assertPriceWriteRunEnabled } from "./sonic-price-write-evidence.mjs";
 import dotenv from "dotenv";
 dotenv.config({ path: ".env.local" });
+assertPriceWriteRunEnabled();
 
 import fs from "fs";
 import path from "path";
