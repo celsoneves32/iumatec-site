@@ -18,9 +18,9 @@ function required(text, re, label) {
   if (!match) throw new Error("Cannot determine " + label + "; fail closed");
   return number(match[1]);
 }
-const publicRate = required(publicShipping, /Standardversand kostet CHF\s*([0-9.,]+)/, "published standard shipping");
-const publicThreshold = required(publicShipping, /Bestellwert von CHF\s*([0-9.,]+)/, "published free shipping threshold");
-const termsThreshold = required(checkoutTerms, /Ab einem Bestellwert von\s*CHF\s*([0-9.,]+)/, "terms free shipping threshold");
+const publicRate = required(publicShipping, /Standardversand kostet CHF\s*([0-9]+(?:[.,][0-9]{1,2})?)/, "published standard shipping");
+const publicThreshold = required(publicShipping, /Bestellwert von CHF\s*([0-9]+(?:[.,][0-9]{1,2})?)/, "published free shipping threshold");
+const termsThreshold = required(checkoutTerms, /Ab einem Bestellwert von\s*CHF\s*([0-9]+(?:[.,][0-9]{1,2})?)/, "terms free shipping threshold");
 const masterThreshold = required(master, /const FREE_SHIPPING_FROM\s*=\s*([0-9.]+)/, "master free shipping threshold");
 const auditThreshold = required(audit, /const FREE_SHIPPING_FROM\s*=\s*finite\([\s\S]{0,160}?process\.env\.AUDIT_FREE_SHIPPING_FROM,\s*([0-9.]+)/, "audit default shipping threshold");
 const masterPaymentRate = required(master, /const PAYMENT_RATE\s*=\s*([0-9.]+)/, "master payment rate");
