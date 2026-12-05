@@ -1,3 +1,4 @@
+import { assertPriceWriteEvidence } from "./sonic-price-write-evidence.mjs";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -759,9 +760,9 @@ async function updateShopifyPrice(
   target
 ) {
 
-  const data =
-    await shopifyGraphql(
-      UPDATE_MUTATION,
+  assertPriceWriteEvidence(row?.id, target, row?.sku);
+
+
       {
         productId:
           row.product.id,
