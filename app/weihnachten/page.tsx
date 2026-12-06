@@ -8,12 +8,27 @@ import ProductCard from "@/components/ProductCard";
 import { approvedChristmasOffer, hasConfiguredChristmasOffers } from "@/lib/weihnachtenPromotionGuard";
 import type { Product } from "@/lib/supabaseCatalog";
 import { getChristmasProducts } from "@/lib/christmasCatalog";
+import christmasCandidates from "@/config/weihnachtenDealCandidates2026.json";
 
 export const metadata: Metadata = {
   title: "Weihnachten 2026 – Geschenkideen & Technik",
   description: "Weihnachtszauber bei IUMATEC Schweiz: Technikgeschenke, Gaming, Smart Home und Geschenkideen für jedes Budget.",
 };
 export const revalidate = 300;
+
+// Read-only gift-guide shortlist. The old supplier feed is NOT used for prices
+// or promotional labels. Three SKUs stay excluded due to duplicate identity or
+// conflicting historical stock evidence; product data comes from the live catalog.
+const excludedGiftSkus = new Set([
+  "PC DE ZU TA KM5221WBKB-SWI",
+  "PC HP ZU TASTATUR 18H24AA",
+  "VI LO WEBCAM C920 REFRESH",
+]);
+const giftShortlist = christmasCandidates.products
+  .filter(p => !excludedGiftSkus.has(p.sku))
+  .map(p => ({ sku: p.sku, merchandiseId: p.merchandiseId }));
+const giftBySku = new Map(giftShortlist.map(p => [p.sku, p.merchandiseId]));
+const giftOrder = new Map(giftShortlist.map((p, index) => [p.sku, index]));
 
 const budgets = [
   { title: "Unter CHF 50", subtitle: "Kleine Überraschungen, grosse Freude", min: 1, max: 49.99 },
@@ -112,10 +127,20 @@ function Products({ products }: { products: Product[] }) {
 }
 
 export default async function WeihnachtenPage() {
-  const [budgetProducts, categoryProducts] = await Promise.all([
+  const [budgetProducts, categoryProducts, giftCandidates] = await Promise.all([
     Promise.all(budgets.map(b => safeProducts({ minPrice: b.min, maxPrice: b.max }))),
     Promise.all(categories.map(c => safeProducts({ category: c.value, subcategory: c.subcategory }, 36))),
+    getChristmasProducts({ skus: giftShortlist.map(p => p.sku) }, 24).catch((error) => {
+      console.error("IUMATEC Weihnachten – gift shortlist unavailable", error);
+      return [] as Product[];
+    }),
   ]);
+  const giftProducts = unique(giftCandidates.filter(p =>
+    giftBySku.get(p.sku) === (p.merchandiseId || p.shopifyVariantId) &&
+    Boolean(p.sku && p.image && Number(p.stockQty || 0) > 0),
+  ), 24).sort((a, b) => {
+    return (giftOrder.get(a.sku) ?? 999) - (giftOrder.get(b.sku) ?? 999);
+  });
   const possibleOffers = hasConfiguredChristmasOffers()
     ? [...budgetProducts.flat(), ...categoryProducts.flat()]
     : [];
@@ -150,7 +175,7 @@ export default async function WeihnachtenPage() {
             </p>
           </div>
           <div className="mt-10 flex flex-wrap gap-3">
-            <a href="#geschenkideen" className="inline-flex items-center gap-2 rounded-xl bg-[#e1ba76] px-6 py-4 font-black text-[#182d26] transition hover:bg-[#f2d394]">
+            <a href="#geschenkfavoriten" className="inline-flex items-center gap-2 rounded-xl bg-[#e1ba76] px-6 py-4 font-black text-[#182d26] transition hover:bg-[#f2d394]">
               Weihnachtsgeschenke entdecken <ArrowRight size={18} />
             </a>
             <a href="#technikfans" className="inline-flex items-center gap-2 rounded-xl border border-white/40 bg-white/5 px-6 py-4 font-bold text-white transition hover:bg-white/15">
@@ -164,6 +189,28 @@ export default async function WeihnachtenPage() {
           </div>
         </div>
         <div className="h-2 bg-gradient-to-r from-[#9d1727] via-[#d9b36a] to-[#9d1727]" />
+      </section>
+
+      <section id="geschenkfavoriten" className="mx-auto max-w-7xl scroll-mt-24 px-5 pt-14 sm:pt-20">
+        <SectionTitle
+          eyebrow="Unsere Geschenkfavoriten"
+          title="Technikgeschenke für Weihnachten 2026"
+          description="Eine handverlesene Auswahl aus unserem Schweizer Sortiment – mit aktuellen Katalogpreisen und direktem Weg zum sicheren Checkout. Keine ungeprüften Rabatte."
+        />
+        {giftProducts.length ? (
+          <Products products={giftProducts} />
+        ) : (
+          <div className="rounded-2xl border border-[#ecd9c0] bg-white p-7">
+            <p className="font-semibold text-neutral-800">Entdecke weitere Geschenkideen aus unserem Sortiment.</p>
+            <Link href="/produkte" className="mt-3 inline-flex items-center gap-2 font-bold text-[#a91f32]">
+              Alle verfügbaren Produkte ansehen <ArrowRight size={17} />
+            </Link>
+          </div>
+        )}
+        <p className="mt-6 text-sm leading-6 text-neutral-600">
+          Standardversand CHF 9.90, kostenlos ab CHF 99 Warenwert. Für Sperrgut können
+          besondere Versandkosten gelten. Lieferzeiten und Verfügbarkeit im Checkout prüfen.
+        </p>
       </section>
 
       <section className="mx-auto max-w-7xl px-5 py-14 sm:py-20" id="geschenkideen">

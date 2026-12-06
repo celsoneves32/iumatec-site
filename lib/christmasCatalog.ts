@@ -7,6 +7,7 @@ type ChristmasCatalogFilters = {
   maxPrice?: number;
   category?: string;
   subcategory?: string;
+  skus?: string[];
 };
 
 const COLUMNS = [
@@ -73,6 +74,9 @@ export async function getChristmasProducts(
   }
   if (Number.isFinite(filters.maxPrice)) {
     query = query.lte("price", Number(filters.maxPrice));
+  }
+  if (filters.skus?.length) {
+    query = query.in("sku", filters.skus.slice(0, 24));
   }
   if (filters.category) {
     query = query.eq("category", filters.category);
