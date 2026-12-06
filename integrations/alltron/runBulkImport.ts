@@ -89,6 +89,8 @@ export async function uploadJsonlToStagedTarget(filePath: string, target: Staged
 }
 
 export async function runBulkProductCreate(stagedUploadPath: string) {
+  // Refuse to start a bulk mutation before any network call. No per-product margin guard here.
+  throw new Error("IUMATEC SAFETY: bulk Alltron product creation disabled until per-item pricing/margin validation is implemented.");
   const mutation = `
     mutation bulkOperationRunMutation($mutation: String!, $stagedUploadPath: String!) {
       bulkOperationRunMutation(

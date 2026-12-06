@@ -68,6 +68,7 @@ const MAX_PRODUCTS = Math.max(
 
 const DRY_RUN =
   String(process.env.SYNC_DRY_RUN || "true").toLowerCase() !== "false";
+if (!DRY_RUN) throw new Error("IUMATEC SAFETY: productSet creates or rewrites prices and stock without per-item independently verified margin evidence. Live sync blocked pending reviewed integration.");
 const ALLOW_WRITES = process.env.SYNC_ALLOW_WRITES === "I_UNDERSTAND_SHOPIFY_WRITES";
 const ALLOW_PUBLICATION = process.env.SYNC_ALLOW_PUBLICATION === "I_APPROVE_SHOPIFY_PUBLICATION";
 const TARGET_LOCATION_ID = String(process.env.SYNC_LOCATION_ID || "").trim();

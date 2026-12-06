@@ -37,16 +37,16 @@ test("default is safe dry-run and never needs Shopify API for empty batch", () =
 test("live writes fail closed without explicit write authorization", () => {
   const r = execute({ SYNC_DRY_RUN: "false" });
   assert.notEqual(r.status, 0);
-  assert.match(r.stderr, /SYNC_ALLOW_WRITES/);
+  assert.match(r.stderr, /IUMATEC SAFETY: productSet creates or rewrites prices/);
 });
 
-test("explicit writes still require explicit Shopify location", () => {
+test("live write remains blocked even when a write opt-in is supplied", () => {
   const r = execute({ SYNC_DRY_RUN: "false", SYNC_ALLOW_WRITES: "I_UNDERSTAND_SHOPIFY_WRITES" });
   assert.notEqual(r.status, 0);
-  assert.match(r.stderr, /SYNC_LOCATION_ID/);
+  assert.match(r.stderr, /IUMATEC SAFETY: productSet creates or rewrites prices/);
 });
 
-test("publication requires per-SKU allowlist before any sync", () => {
+test("live publication remains blocked even with location and broad approval", () => {
   const r = execute({
     SYNC_DRY_RUN: "false",
     SYNC_ALLOW_WRITES: "I_UNDERSTAND_SHOPIFY_WRITES",
@@ -54,5 +54,5 @@ test("publication requires per-SKU allowlist before any sync", () => {
     SYNC_ALLOW_PUBLICATION: "I_APPROVE_SHOPIFY_PUBLICATION",
   });
   assert.notEqual(r.status, 0);
-  assert.match(r.stderr, /SYNC_APPROVED_SKUS/);
+  assert.match(r.stderr, /IUMATEC SAFETY: productSet creates or rewrites prices/);
 });
