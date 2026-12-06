@@ -41,7 +41,8 @@ export function assertPriceWriteEvidence(variantId, price, sku, options = {}) {
   if (env.IUMATEC_PRICE_WRITES_ENABLED !== "SIM") {
     throw new Error("IUMATEC PRICE SAFETY: price writes disabled; read-only audit is allowed");
   }
-  if (!validId(variantId) || moneyCents(price) === null || !Number.isFinite(now)) {
+  if (!validId(variantId) || moneyCents(price) === null || !Number.isFinite(now) ||
+      typeof sku !== "string" || !sku.trim()) {
     throw new Error("IUMATEC PRICE SAFETY: exact Shopify variant and positive target price required");
   }
   const filepath = String(env.IUMATEC_PRIVATE_PRICE_APPROVAL_FILE || "").trim();
