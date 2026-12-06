@@ -79,10 +79,10 @@ function unique(products: Product[], count: number): Product[] {
   }).slice(0, count);
 }
 
-async function safeProducts(filters: { minPrice?: number; maxPrice?: number; category?: string; subcategory?: string }, limit = 48) {
+async function safeProducts(filters: { minPrice?: number; maxPrice?: number }, limit = 8) {
   try {
     const products = await getChristmasProducts(filters, limit);
-    return unique(products, 12);
+    return unique(products, 6);
   } catch (error) {
     console.error("IUMATEC Weihnachten – catalog query failed", error);
     return [] as Product[];
@@ -127,9 +127,9 @@ function Products({ products }: { products: Product[] }) {
 }
 
 export default async function WeihnachtenPage() {
-  const [budgetProducts, categoryProducts, giftCandidates] = await Promise.all([
+  // Five small catalog queries instead of nine; category navigation links remain.
+  const [budgetProducts, giftCandidates] = await Promise.all([
     Promise.all(budgets.map(b => safeProducts({ minPrice: b.min, maxPrice: b.max }))),
-    Promise.all(categories.map(c => safeProducts({ category: c.value, subcategory: c.subcategory }, 36))),
     getChristmasProducts({ skus: giftShortlist.map(p => p.sku) }, 24).catch((error) => {
       console.error("IUMATEC Weihnachten – gift shortlist unavailable", error);
       return [] as Product[];
@@ -142,7 +142,7 @@ export default async function WeihnachtenPage() {
     return (giftOrder.get(a.sku) ?? 999) - (giftOrder.get(b.sku) ?? 999);
   });
   const possibleOffers = hasConfiguredChristmasOffers()
-    ? [...budgetProducts.flat(), ...categoryProducts.flat()]
+    ? [...giftProducts, ...budgetProducts.flat()]
     : [];
   const seenOffers = new Set<string>();
   const verifiedOffers = possibleOffers.flatMap((product) => {
@@ -292,10 +292,9 @@ export default async function WeihnachtenPage() {
               </Link>;
             })}
           </div>
-          {categories.map((c,i) => <div key={c.value} className="pt-14">
-            <h3 className="mb-5 text-2xl font-black text-neutral-900">{c.title}</h3>
-            <Products products={categoryProducts[i].slice(0,8)} />
-          </div>)}
+          <p className="mt-6 text-sm text-neutral-600">
+            Mehr Technikgeschenke findest du direkt in den Kategorien.
+          </p>
         </div>
       </section>
 
