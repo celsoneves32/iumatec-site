@@ -7,6 +7,8 @@ import path from "path";
 const domain = process.env.SHOPIFY_STORE_DOMAIN;
 const token = process.env.SHOPIFY_ADMIN_ACCESS_TOKEN;
 const apiVersion = process.env.SHOPIFY_ADMIN_API_VERSION || "2025-04";
+const DRY_RUN = String(process.env.SYNC_DRY_RUN || "true").toLowerCase() !== "false";
+if (!DRY_RUN) throw new Error("IUMATEC SAFETY: unguarded legacy product creation and price updates disabled. Use reviewed guarded importer.");
 
 if (!domain) {
   throw new Error("Missing SHOPIFY_STORE_DOMAIN");
@@ -227,6 +229,11 @@ async function run() {
   console.log(`Shopify domain: ${domain}`);
   console.log(`Catalog path: ${catalogPath}`);
   console.log(`Products to process: ${sourceProducts.length}`);
+  if (DRY_RUN) {
+    const eligible = sourceProducts.filter(p => String(p.sku || "").trim() && Number(p.price) > 0);
+    console.log("IUMATEC READ-ONLY: legacy product creation blocked. Local eligible candidate count:", eligible.length);
+    return;
+  }
 
   let createdCount = 0;
   let updatedCount = 0;
