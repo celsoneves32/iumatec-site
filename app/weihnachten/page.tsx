@@ -28,6 +28,7 @@ const giftShortlist = christmasCandidates.products
   .filter(p => !excludedGiftSkus.has(p.sku))
   .map(p => ({ sku: p.sku, merchandiseId: p.merchandiseId }));
 const giftBySku = new Map(giftShortlist.map(p => [p.sku, p.merchandiseId]));
+const giftOrder = new Map(giftShortlist.map((p, index) => [p.sku, index]));
 
 const budgets = [
   { title: "Unter CHF 50", subtitle: "Kleine Überraschungen, grosse Freude", min: 1, max: 49.99 },
@@ -136,10 +137,9 @@ export default async function WeihnachtenPage() {
   ]);
   const giftProducts = unique(giftCandidates.filter(p =>
     giftBySku.get(p.sku) === (p.merchandiseId || p.shopifyVariantId) &&
-    Boolean(p.sku && p.image && p.stockQty > 0),
+    Boolean(p.sku && p.image && Number(p.stockQty || 0) > 0),
   ), 24).sort((a, b) => {
-    const order = new Map(giftShortlist.map((p, index) => [p.sku, index]));
-    return (order.get(a.sku) ?? 999) - (order.get(b.sku) ?? 999);
+    return (giftOrder.get(a.sku) ?? 999) - (giftOrder.get(b.sku) ?? 999);
   });
   const possibleOffers = hasConfiguredChristmasOffers()
     ? [...budgetProducts.flat(), ...categoryProducts.flat()]
