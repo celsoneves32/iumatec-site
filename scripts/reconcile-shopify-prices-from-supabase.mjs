@@ -316,7 +316,7 @@ const UPDATE_PRICE_MUTATION = `
 `;
 
 async function updateVariantPrice(row) {
-  assertPriceWriteEvidence(row.variantId, row.supabasePrice, row.sku);
+  assertPriceWriteEvidence(row.variantId, row.supabasePrice, row.shopifySku);
   const data = await shopifyGraphql(UPDATE_PRICE_MUTATION, {
     productId: row.productId,
     variants: [{ id: row.variantId, price: row.supabasePrice.toFixed(2) }],
@@ -445,6 +445,7 @@ function comparePrices(candidates, shopifyNodes) {
       title: node.product.title,
       handle: node.product.handle,
       status: node.product.status,
+      shopifySku: text(node.sku),
       shopifyPrice: money(node.price),
       difference: money(candidate.supabasePrice - number(node.price)),
     };
@@ -456,6 +457,13 @@ function comparePrices(candidates, shopifyNodes) {
 
 async function applyMismatches(rows) {
   const selected = rows.slice(0, APPLY_LIMIT);
+  // SONIC: preflight the complete selected batch before the first Shopify mutation.
+  for (const row of selected) {
+    if (row.skus?.length !== 1 || row.skus[0] !== row.shopifySku) {
+      throw new Error("IUMATEC PRICE SAFETY: Supabase/Shopify SKU mismatch or ambiguous identity");
+    }
+    assertPriceWriteEvidence(row.variantId, row.supabasePrice, row.shopifySku);
+  }
   const results = [];
   for (let index = 0; index < selected.length; index += 1) {
     const row = selected[index];

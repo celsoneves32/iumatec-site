@@ -6,8 +6,10 @@ on:
       - "scripts/sonic-price-write-evidence.mjs"
       - "scripts/safe-active-price-sync.mjs"
       - "scripts/reconcile-shopify-prices-from-supabase.mjs"
+      - "scripts/sync-shopify-price-stock.mjs"
       - "scripts/fix-shopify-prices-by-merchandise-id.mjs"
       - "tests/sonic-price-write-evidence.test.mjs"
+      - "tests/sonic-price-preflight.test.mjs"
       - ".github/workflows/sonic-price-write-evidence.yml"
   workflow_dispatch:
 permissions:
@@ -28,4 +30,5 @@ jobs:
           node --check scripts/safe-active-price-sync.mjs
           node --check scripts/reconcile-shopify-prices-from-supabase.mjs
           node --check scripts/fix-shopify-prices-by-merchandise-id.mjs
-      - run: node --test tests/sonic-price-write-evidence.test.mjs
+          node --check scripts/sync-shopify-price-stock.mjs
+      - run: node --test tests/sonic-price-write-evidence.test.mjs tests/sonic-price-preflight.test.mjs

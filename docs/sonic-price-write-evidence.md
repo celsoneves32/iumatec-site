@@ -60,3 +60,12 @@ All six verification times and the manifest time must be within the last 24h. Ea
 **Do not use the example to authorize any real transaction.** Customer shipping standard is CHF 9.90, free >=CHF 99, bulky CHF59 as observed in the active Swiss Market. Actual Shopify payment fees remain unavailable through this connector; avoid approving prices until verified.
 
 Tests: `node --test tests/sonic-price-write-evidence.test.mjs`.
+
+## SONIC batch preflight (PR under review, 6 Dec 2026)
+
+- In the active-price sync, **all** proposed increases must match a currently ACTIVE Shopify variant with exactly matching SKU; every target price must match recent independently approved private evidence **before any Supabase or Shopify price write**. A failed item stops the entire proposed price-increase batch rather than leaving prices changed in Supabase first. Shopify variants are re-read later to detect drift.
+- In Supabase → Shopify reconciliation, a variant with zero/multiple candidate SKUs, or a mismatch with the live Shopify SKU, blocks the batch before the first price mutation.
+- The common evidence guard refuses any write without an explicit nonempty SKU.
+- The stock-only synchronizer no longer contains a Shopify price mutation at all; its read-only price discrepancy audit is retained.
+
+**Limitations:** A batch preflight does not create an atomic cross-system transaction. Concurrent price/cost changes after preflight can still occur; source-of-truth fees and supplier costs must be independently verified. These gates do not authorize any commercial updates by themselves. No real price write or product creation was performed.
