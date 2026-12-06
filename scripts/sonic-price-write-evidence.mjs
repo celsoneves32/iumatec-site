@@ -62,7 +62,7 @@ export function assertPriceWriteEvidence(variantId, price, sku, options = {}) {
     throw new Error("IUMATEC PRICE SAFETY: missing or duplicate exact variant+price approval");
   }
   const row = matches[0];
-  if (typeof sku === "string" && sku.trim() && row.sku !== sku.trim()) {
+  if (row.sku !== sku.trim()) {
     throw new Error("IUMATEC PRICE SAFETY: SKU identity mismatch");
   }
   if (row.approved !== true || row.marginVerified !== true || row.checkoutVerified !== true ||
