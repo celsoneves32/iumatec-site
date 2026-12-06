@@ -459,7 +459,10 @@ async function applyMismatches(rows) {
   const selected = rows.slice(0, APPLY_LIMIT);
   // SONIC: preflight the complete selected batch before the first Shopify mutation.
   for (const row of selected) {
-    assertPriceWriteEvidence(row.variantId, row.supabasePrice, row.sku);
+    if (row.skus?.length !== 1 || row.skus[0] !== row.shopifySku) {
+      throw new Error("IUMATEC PRICE SAFETY: Supabase/Shopify SKU mismatch or ambiguous identity");
+    }
+    assertPriceWriteEvidence(row.variantId, row.supabasePrice, row.shopifySku);
   }
   const results = [];
   for (let index = 0; index < selected.length; index += 1) {
