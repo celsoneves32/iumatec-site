@@ -916,7 +916,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Weihnachten 2026 – seasonal banner (branch preview only) */}
+      {/* Weihnachten 2026 – active gift guide, no unverified discounts */}
       <section className="bg-[#faf7f3]">
         <div className="mx-auto max-w-[1440px] px-4 py-6 xl:px-6">
           <Link href="/weihnachten"
