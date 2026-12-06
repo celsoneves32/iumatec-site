@@ -479,25 +479,8 @@ async function readShopifyVariants(ids) {
   return data?.nodes || [];
 }
 
-async function updateVariantPrice(productId, variantId, price) {
-  const mutation = `
-    mutation UpdateProtectedPrice(
-      $productId: ID!
-      $variants: [ProductVariantsBulkInput!]!
-    ) {
-      productVariantsBulkUpdate(productId: $productId, variants: $variants) {
-        productVariants { id price }
-        userErrors { field message }
-      }
-    }
-  `;
-  const data = await shopifyFetch(mutation, {
-    productId,
-    variants: [{ id: variantId, price: price.toFixed(2) }],
-  });
-  const errors = data?.productVariantsBulkUpdate?.userErrors || [];
-  if (errors.length) throw new Error(JSON.stringify(errors));
-}
+// Price writes are intentionally absent from this stock synchronization routine.
+// Live --apply requires --stock-only; audits may still compare prices.
 
 async function activateInventory(inventoryItemId, desiredStock) {
   const mutation = `
@@ -712,12 +695,7 @@ async function main() {
         } else {
           summary.pricesWouldUpdate++;
           if (!DRY_RUN) {
-            await updateVariantPrice(
-              variant.product.id,
-              variant.id,
-              desired.price,
-            );
-            summary.pricesApplied++;
+            throw new Error("IUMATEC PRICE SAFETY: this sync never writes Shopify prices");
           }
         }
 
