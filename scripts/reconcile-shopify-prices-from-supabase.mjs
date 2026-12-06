@@ -456,6 +456,10 @@ function comparePrices(candidates, shopifyNodes) {
 
 async function applyMismatches(rows) {
   const selected = rows.slice(0, APPLY_LIMIT);
+  // SONIC: preflight the complete selected batch before the first Shopify mutation.
+  for (const row of selected) {
+    assertPriceWriteEvidence(row.variantId, row.supabasePrice, row.sku);
+  }
   const results = [];
   for (let index = 0; index < selected.length; index += 1) {
     const row = selected[index];
