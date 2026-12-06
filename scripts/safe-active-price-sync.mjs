@@ -1562,9 +1562,19 @@ async function main() {
     );
   }
 
-  // SONIC: validate EVERY planned price write before even the first Supabase write.
-  // Never authorize a partially priced batch; missing/ambiguous identities fail closed.
+  // SONIC: verify live Shopify identity and every planned price write BEFORE
+  // any Supabase mutation. The later Shopify re-read is retained for drift checks.
+  const preflightIds = [...new Set(increases.map(row => row.variantId))];
+  const preflightRows = await readShopifyVariants(preflightIds);
+  const preflightById = new Map(
+    preflightRows.filter(row => row?.id).map(row => [row.id, row]),
+  );
   for (const planned of increases) {
+    const live = preflightById.get(planned.variantId);
+    if (!live?.product?.id || live.product.status !== "ACTIVE" ||
+        !live.sku || live.sku !== planned.sku) {
+      throw new Error("IUMATEC PRICE SAFETY: preflight Shopify SKU, variant or active status mismatch");
+    }
     assertPriceWriteEvidence(planned.variantId, planned.targetPrice, planned.sku);
   }
 
