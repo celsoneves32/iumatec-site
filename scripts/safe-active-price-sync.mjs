@@ -1562,6 +1562,12 @@ async function main() {
     );
   }
 
+  // SONIC: validate EVERY planned price write before even the first Supabase write.
+  // Never authorize a partially priced batch; missing/ambiguous identities fail closed.
+  for (const planned of increases) {
+    assertPriceWriteEvidence(planned.variantId, planned.targetPrice, planned.sku);
+  }
+
   const affected =
     new Set([
       ...quarantine.map(
