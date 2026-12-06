@@ -445,6 +445,7 @@ function comparePrices(candidates, shopifyNodes) {
       title: node.product.title,
       handle: node.product.handle,
       status: node.product.status,
+      shopifySku: text(node.sku),
       shopifyPrice: money(node.price),
       difference: money(candidate.supabasePrice - number(node.price)),
     };
