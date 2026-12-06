@@ -29,6 +29,15 @@ const giftShortlist = christmasCandidates.products
   .map(p => ({ sku: p.sku, merchandiseId: p.merchandiseId }));
 const giftBySku = new Map(giftShortlist.map(p => [p.sku, p.merchandiseId]));
 const giftOrder = new Map(giftShortlist.map((p, index) => [p.sku, index]));
+// Five verified-to-exist Shopify variants to feature, NOT approved markdowns.
+const highlightedGiftSkus = [
+  "TA LO MK270",
+  "VI LO WEBCAM C925E",
+  "SMA KH PH TAH6506BK/00",
+  "VI LO C920S",
+  "SMA KH URB PALO ALTO BLK",
+] as const;
+const highlightedGiftSet = new Set<string>(highlightedGiftSkus);
 
 const budgets = [
   { title: "Unter CHF 50", subtitle: "Kleine Überraschungen, grosse Freude", min: 1, max: 49.99 },
@@ -141,6 +150,11 @@ export default async function WeihnachtenPage() {
   ), 24).sort((a, b) => {
     return (giftOrder.get(a.sku) ?? 999) - (giftOrder.get(b.sku) ?? 999);
   });
+  const highlightedGifts = highlightedGiftSkus.flatMap(sku => {
+    const found = giftProducts.find(p => p.sku === sku);
+    return found ? [found] : [];
+  });
+  const otherGifts = giftProducts.filter(p => !highlightedGiftSet.has(p.sku));
   const possibleOffers = hasConfiguredChristmasOffers()
     ? [...giftProducts, ...budgetProducts.flat()]
     : [];
@@ -197,8 +211,21 @@ export default async function WeihnachtenPage() {
           title="Technikgeschenke für Weihnachten 2026"
           description="Eine handverlesene Auswahl aus unserem Schweizer Sortiment – mit aktuellen Katalogpreisen und direktem Weg zum sicheren Checkout. Keine ungeprüften Rabatte."
         />
+        {highlightedGifts.length > 0 && (
+          <div className="mb-10">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-xl font-black text-[#182d26] sm:text-2xl">5 Geschenk-Highlights</h3>
+              <span className="rounded-full border border-[#d6b471] bg-[#fff9ed] px-3 py-1 text-xs font-bold text-[#78531d]">
+                Aktuelle Shoppreise · keine ungeprüften Rabatte
+              </span>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+              {highlightedGifts.map(p => <ProductCard key={p.sku} product={asCard(p)} />)}
+            </div>
+          </div>
+        )}
         {giftProducts.length ? (
-          <Products products={giftProducts} />
+          otherGifts.length ? <Products products={otherGifts} /> : null
         ) : (
           <div className="rounded-2xl border border-[#ecd9c0] bg-white p-7">
             <p className="font-semibold text-neutral-800">Entdecke weitere Geschenkideen aus unserem Sortiment.</p>
