@@ -61,7 +61,8 @@ const MAX_PRODUCTS = Math.max(
 );
 
 const DRY_RUN =
-  String(process.env.SYNC_DRY_RUN || "false").toLowerCase() === "true";
+  String(process.env.SYNC_DRY_RUN || "true").toLowerCase() !== "false";
+if (!DRY_RUN) throw new Error("IUMATEC SAFETY: legacy 348 importer blocked for live product/price writes. Use reviewed guarded sync.");
 
 if (!DOMAIN) throw new Error("Missing SHOPIFY_STORE_DOMAIN");
 if (!TOKEN) throw new Error("Missing SHOPIFY_ADMIN_ACCESS_TOKEN");
