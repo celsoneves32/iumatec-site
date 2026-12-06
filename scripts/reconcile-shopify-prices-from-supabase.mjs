@@ -316,7 +316,7 @@ const UPDATE_PRICE_MUTATION = `
 `;
 
 async function updateVariantPrice(row) {
-  assertPriceWriteEvidence(row.variantId, row.supabasePrice, row.sku);
+  assertPriceWriteEvidence(row.variantId, row.supabasePrice, row.shopifySku);
   const data = await shopifyGraphql(UPDATE_PRICE_MUTATION, {
     productId: row.productId,
     variants: [{ id: row.variantId, price: row.supabasePrice.toFixed(2) }],
