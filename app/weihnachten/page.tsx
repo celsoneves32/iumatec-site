@@ -209,14 +209,14 @@ export default async function WeihnachtenPage() {
         <SectionTitle
           eyebrow="Unsere Geschenkfavoriten"
           title="Technikgeschenke für Weihnachten 2026"
-          description="Eine handverlesene Auswahl aus unserem Schweizer Sortiment – mit aktuellen Katalogpreisen und direktem Weg zum sicheren Checkout. Keine ungeprüften Rabatte."
+          description="Eine handverlesene Auswahl aus unserem Schweizer Sortiment – mit aktuellen Katalogpreisen und direktem Weg zum sicheren Checkout."
         />
         {highlightedGifts.length > 0 && (
           <div className="mb-10">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <h3 className="text-xl font-black text-[#182d26] sm:text-2xl">5 Geschenk-Highlights</h3>
               <span className="rounded-full border border-[#d6b471] bg-[#fff9ed] px-3 py-1 text-xs font-bold text-[#78531d]">
-                Aktuelle Shoppreise · keine ungeprüften Rabatte
+                🎄 5 Weihnachts-Highlights
               </span>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
